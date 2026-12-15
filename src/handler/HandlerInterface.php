@@ -5,21 +5,24 @@ declare(strict_types=1);
 namespace kuaukutsu\queue\core\handler;
 
 use Throwable;
+use InvalidArgumentException;
 use Psr\Container\ContainerExceptionInterface;
 use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
+use kuaukutsu\queue\core\exception\FactoryException;
 
 interface HandlerInterface
 {
     /**
      * @param InterceptorInterface|class-string<InterceptorInterface> ...$interceptors
-     * @throws ContainerExceptionInterface
+     * @throws InvalidArgumentException The name parameter must be of type string.
+     * @throws ContainerExceptionInterface Error while resolving the entry.
      * @noinspection PhpDocSignatureInspection
      */
     public function withInterceptors(InterceptorInterface | string ...$interceptors): self;
 
     /**
-     * @throws ContainerExceptionInterface
+     * @throws FactoryException Error while resolving the entry.
      * @throws Throwable while executing a deferred task.
      */
     public function handle(QueueMessage $message): void;
