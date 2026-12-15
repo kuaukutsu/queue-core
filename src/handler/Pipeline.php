@@ -6,7 +6,6 @@ namespace kuaukutsu\queue\core\handler;
 
 use Override;
 use Throwable;
-use Psr\Container\ContainerExceptionInterface;
 use kuaukutsu\queue\core\exception\FactoryException;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
 use kuaukutsu\queue\core\TaskInterface;
@@ -61,7 +60,7 @@ final class Pipeline implements HandlerInterface
     }
 
     /**
-     * @throws ContainerExceptionInterface
+     * @throws FactoryException
      */
     private function makeHandler(QueueTask $task): TaskInterface
     {

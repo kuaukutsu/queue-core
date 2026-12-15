@@ -21,13 +21,19 @@
     "ramsey/uuid": "^4.9"
   },
   "require-dev": {
+    "buggregator/trap": "^1.29",
+    "infection/infection": "^0.35.15",
+    "llm/skills": "^1.23",
     "phpstan/phpstan": "^2.0",
     "phpunit/phpunit": "^10.1",
     "rector/rector": "^2.0",
     "roave/security-advisories": "dev-latest",
     "slevomat/coding-standard": "^8.7",
     "squizlabs/php_codesniffer": "^3.7",
-    "vimeo/psalm": "^6.13"
+    "symfony/console": "^7.3",
+    "testo/bridge-infection": "^0.1.9",
+    "testo/testo": "^0.10.62",
+    "vimeo/psalm": "^7.20"
   },
   "autoload": {
     "psr-4": {
@@ -40,11 +46,10 @@
     }
   },
   "config": {
-    "platform": {
-      "php": "8.3.21"
-    },
     "allow-plugins": {
-      "dealerdirect/phpcodesniffer-composer-installer": true
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "infection/extension-installer": true,
+      "llm/skills": true
     },
     "sort-packages": true
   },

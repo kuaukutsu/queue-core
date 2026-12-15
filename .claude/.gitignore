@@ -1,0 +1,6 @@
+*
+!.gitignore
+!CLAUDE.md
+!Dockerfile
+!Makefile
+!herdr.mk
