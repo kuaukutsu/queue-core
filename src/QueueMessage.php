@@ -11,7 +11,7 @@ use InvalidArgumentException;
  */
 final readonly class QueueMessage
 {
-    private function __construct(
+    public function __construct(
         public QueueTask $task,
         public QueueContext $context,
     ) {
