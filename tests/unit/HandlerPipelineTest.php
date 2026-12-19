@@ -39,6 +39,25 @@ final class HandlerPipelineTest
         Assert::same($factory->calls, [[PipelineTestTask::class, ['value' => 7]]]);
     }
 
+    public function startsEachDeliveryAtTheFirstInterceptor(): void
+    {
+        $events = new PipelineTestEvents();
+        $factory = new PipelineTestFactory($events);
+        $message = new QueueMessage(new QueueTask(PipelineTestTask::class, ['value' => 4]), QueueContext::make(Schema::test));
+        $pipeline = (new Pipeline($factory))->withInterceptors(
+            new PipelineTestInterceptor('first', $events),
+            new PipelineTestInterceptor('second', $events),
+        );
+
+        $pipeline->handle($message);
+        $pipeline->handle($message);
+
+        Assert::same($events->events, [
+            'first:before', 'second:before', 'task:4:test', 'second:after', 'first:after',
+            'first:before', 'second:before', 'task:4:test', 'second:after', 'first:after',
+        ]);
+    }
+
     public function stopsWhenAnInterceptorDoesNotContinue(): void
     {
         $events = new PipelineTestEvents();
