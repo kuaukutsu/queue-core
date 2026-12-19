@@ -14,15 +14,9 @@ use kuaukutsu\queue\core\tests\stub\Schema;
 use Psr\Container\ContainerExceptionInterface;
 use RuntimeException;
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Test;
 
 #[Test]
-#[Covers(FactoryException::class)]
-#[Covers(QueueConsumeException::class)]
-#[Covers(QueueDeclareException::class)]
-#[Covers(QueuePublishException::class)]
-#[Covers(UnsupportedException::class)]
 final class QueueExceptionsTest
 {
     public function factoryExceptionImplementsContainerContractAndRetainsOptionalCause(): void

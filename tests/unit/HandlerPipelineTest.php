@@ -17,12 +17,10 @@ use kuaukutsu\queue\core\tests\stub\Schema;
 use RuntimeException;
 use stdClass;
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 
 #[Test]
-#[Covers(Pipeline::class)]
 final class HandlerPipelineTest
 {
     public function runsInterceptorsInOrderThenInvokesTheResolvedTask(): void

@@ -5,17 +5,14 @@ declare(strict_types=1);
 namespace kuaukutsu\queue\core\tests\unit;
 
 use kuaukutsu\queue\core\exception\UnsupportedException;
-use kuaukutsu\queue\core\internal\SerializableDeprecated;
 use kuaukutsu\queue\core\QueueTask;
 use kuaukutsu\queue\core\tests\stub\Task;
 use Ramsey\Uuid\Uuid;
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 
 #[Test]
-#[Covers(QueueTask::class)]
 final class QueueTaskTest
 {
     public function assignsDistinctUuidsAndDefaultsToEmptyArguments(): void
@@ -48,7 +45,6 @@ final class QueueTaskTest
         ]);
     }
 
-    #[Covers(SerializableDeprecated::class)]
     public function rejectsDeprecatedSerialize(): never
     {
         $task = new QueueTask(Task::class);
@@ -57,7 +53,6 @@ final class QueueTaskTest
         $task->serialize();
     }
 
-    #[Covers(SerializableDeprecated::class)]
     public function rejectsDeprecatedUnserialize(): never
     {
         $task = new QueueTask(Task::class);

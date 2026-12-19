@@ -13,12 +13,10 @@ use kuaukutsu\queue\core\QueueTask;
 use kuaukutsu\queue\core\tests\stub\Schema;
 use ReflectionException;
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 
 #[Test]
-#[Covers(ArgumentsVerifyInterceptor::class)]
 final class ArgumentsVerifyInterceptorTest
 {
     public function forwardsOverridesForAnInheritedConstructorAndAllowsOmittedDependencies(): void
