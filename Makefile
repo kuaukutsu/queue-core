@@ -30,3 +30,5 @@ help: ## Display this help screen
 #-include .claude/herdr.mk
 -include .codex/Makefile
 -include .codex/herdr.mk
+-include .perplexity/Makefile
+-include .perplexity/herdr.mk
