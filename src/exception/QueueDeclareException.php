@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\exception;
 
-use Throwable;
-use RuntimeException;
 use kuaukutsu\queue\core\SchemaInterface;
+use RuntimeException;
+use Throwable;
 
 final class QueueDeclareException extends RuntimeException
 {
@@ -16,7 +16,7 @@ final class QueueDeclareException extends RuntimeException
             sprintf(
                 '[%s] queue declare is failed: %s',
                 $schema->getRoutingKey(),
-                $previous->getMessage()
+                $previous->getMessage(),
             ),
             0,
             $previous,

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core;
 
-use Serializable;
-use Ramsey\Uuid\Uuid;
 use kuaukutsu\queue\core\internal\SerializableDeprecated;
+use Ramsey\Uuid\Uuid;
+use Serializable;
 
 /**
  * @api

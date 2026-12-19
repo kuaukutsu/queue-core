@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\handler;
 
-use Throwable;
 use InvalidArgumentException;
-use Psr\Container\ContainerExceptionInterface;
-use kuaukutsu\queue\core\QueueMessage;
-use kuaukutsu\queue\core\interceptor\InterceptorInterface;
 use kuaukutsu\queue\core\exception\FactoryException;
+use kuaukutsu\queue\core\interceptor\InterceptorInterface;
+use kuaukutsu\queue\core\QueueMessage;
+use Psr\Container\ContainerExceptionInterface;
+use Throwable;
 
 interface HandlerInterface
 {
@@ -19,7 +19,7 @@ interface HandlerInterface
      * @throws ContainerExceptionInterface Error while resolving the entry.
      * @noinspection PhpDocSignatureInspection
      */
-    public function withInterceptors(InterceptorInterface | string ...$interceptors): self;
+    public function withInterceptors(InterceptorInterface|string ...$interceptors): self;
 
     /**
      * @throws FactoryException Error while resolving the entry.

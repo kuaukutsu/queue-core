@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\interceptor;
 
-use Override;
 use Amp\Cache\Cache;
 use Amp\Sync\KeyedMutex;
-use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\handler\HandlerInterface;
+use kuaukutsu\queue\core\QueueMessage;
+use Override;
 
 /**
  * @api
@@ -29,6 +29,7 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
     public function intercept(QueueMessage $message, HandlerInterface $handler): void
     {
         $lock = $this->mutex->acquire($message->task->getUuid());
+
         try {
             if ($this->cache->get($message->task->getUuid()) !== null) {
                 // interrupt execution

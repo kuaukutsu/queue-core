@@ -6,32 +6,36 @@ FROM ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli AS build
 ARG UID=10001
 ARG WORKDIR="/src"
 
+## general dependencies
+RUN install-php-extensions igbinary
+
 # Configure
 COPY conf/php.ini /usr/local/etc/php/php.ini
-# Dependencies
-COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
-# user
+
+# Add user
 RUN <<EOF
-    adduser -u ${UID} -G www-data -s /bin/sh -D developer www-data
+    getent group developer || addgroup -g ${UID} developer
+    if ! getent passwd ${UID} >/dev/null; then
+      adduser -u ${UID} -G developer -s /bin/sh -D developer;
+    else
+      existing_user=$(getent passwd 1000 | cut -d: -f1) &&
+      addgroup ${existing_user} developer;
+    fi
 EOF
+
 # workdir
 RUN <<EOF
     mkdir -p ${WORKDIR}
-    chown -R ${UID}:www-data ${WORKDIR}
+    chown -R ${UID} ${WORKDIR}
 EOF
+
 # composer
+COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
 RUN <<EOF
     mkdir /var/.composer
     chown developer:www-data /var/.composer
 EOF
 ENV COMPOSER_CACHE_DIR=/var/.composer
-
-FROM build AS app_devel
-
-RUN install-php-extensions igbinary xdebug
-
-USER $UID
-WORKDIR $WORKDIR
 
 FROM build AS tests
 

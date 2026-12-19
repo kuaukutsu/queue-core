@@ -1,4 +1,4 @@
-.PHONY: psalm phpstan phpcs phpcbf rector review
+.PHONY: psalm phpstan phpcs phpcbf rector
 
 ##@ REVIEW TOOLS
 
@@ -21,6 +21,16 @@ phpcbf: ## php code sniffer: automatically correct
 	$(DOCKER_RUN) \
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/phpcbf
+
+phpfix: ## php cs fixer: automatically correct
+	$(DOCKER_RUN) \
+		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
+		./vendor/bin/php-cs-fixer fix
+
+phpcheck: ## php cs fixer: dry-run
+	$(DOCKER_RUN) \
+		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
+		./vendor/bin/php-cs-fixer fix --dry-run --diff
 
 rector: ## rector
 	$(DOCKER_RUN) \

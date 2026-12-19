@@ -22,6 +22,7 @@
   },
   "require-dev": {
     "buggregator/trap": "^1.29",
+    "friendsofphp/php-cs-fixer": "^3.95",
     "infection/infection": "^0.35.15",
     "llm/skills": "^1.23",
     "phpstan/phpstan": "^2.0",
