@@ -14,10 +14,6 @@ use WeakMap;
  */
 final class QueuePayload
 {
-    private function __construct()
-    {
-    }
-
     /**
      * @param array<array-key, mixed> $payload
      * @param list<class-string>|null $allowedClasses

@@ -26,7 +26,7 @@ final readonly class QueueMessage
      */
     public static function makeMessage(QueueTask $task, QueueContext $context): string
     {
-        /** @var non-empty-string $message A serialized pair always includes the array header. */
+        /** @phpstan-var non-empty-string $message A serialized pair always includes the array header. */
         $message = serialize([$task, $context]);
 
         return $message;
