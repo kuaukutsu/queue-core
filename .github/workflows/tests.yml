@@ -1,4 +1,4 @@
-name: PHPUnit
+name: Testo
 
 on: [ pull_request ]
 
@@ -34,14 +34,5 @@ jobs:
           dependency-versions: "highest"
           composer-options: "--optimize-autoloader"
 
-      - name: PHPUnit
-        uses: php-actions/phpunit@v4
-        env:
-          XDEBUG_MODE: coverage
-        with:
-          php_version: ${{ matrix.php-version }}
-          php_extensions: pdo xdebug
-          bootstrap: vendor/autoload.php
-          configuration: phpunit.xml.dist
-          args: tests --coverage-clover ./coverage.xml
-          test_suffix: Test.php
+      - name: Testo
+        run: vendor/bin/testo --json --suite=Unit
