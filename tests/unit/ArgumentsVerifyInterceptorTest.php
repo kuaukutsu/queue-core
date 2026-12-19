@@ -47,7 +47,7 @@ final class ArgumentsVerifyInterceptorTest
 
     public function allowsNoOverridesWithoutInspectingTheTargetConstructor(): void
     {
-        $message = $this->message(ArgumentsVerifyNoConstructorFixture::class, []);
+        $message = $this->message('kuaukutsu\\queue\\core\\tests\\unit\\DeferredTaskFromPriorRelease', []);
         $handler = new ArgumentsVerifyHandlerSpy();
 
         (new ArgumentsVerifyInterceptor())->intercept($message, $handler);
