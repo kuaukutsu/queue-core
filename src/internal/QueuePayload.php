@@ -33,7 +33,8 @@ final class QueuePayload
             foreach ($data as $key => $value) {
                 if (is_object($value) && isset($objects[$value]) === false) {
                     $pending[] = self::objectProperties($value, $classNames);
-                    $objects[$value] = true;
+                    // WeakMap's presence check needs a non-null value.
+                    $objects[$value] = [];
                 }
 
                 if (is_array($value) === false) {
@@ -42,15 +43,13 @@ final class QueuePayload
 
                 // PHP arrays can form cycles through references.
                 $id = ReflectionReference::fromArrayElement($data, $key)?->getId();
-                if ($id !== null) {
-                    if (isset($references[$id])) {
-                        continue;
+                if ($id === null || array_key_exists($id, $references) === false) {
+                    if ($id !== null) {
+                        $references[$id] = null;
                     }
 
-                    $references[$id] = true;
+                    $pending[] = $value;
                 }
-
-                $pending[] = $value;
             }
         }
     }

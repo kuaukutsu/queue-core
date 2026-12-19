@@ -68,7 +68,7 @@ final readonly class QueueMessage
         }
 
         set_error_handler(static function (int $severity, string $message): never {
-            throw new ErrorException($message, 0, $severity);
+            throw new ErrorException($message, severity: $severity);
         });
 
         try {
@@ -90,7 +90,7 @@ final readonly class QueueMessage
         } catch (InvalidArgumentException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
-            throw new InvalidArgumentException('Cannot decode queue message.', 0, $exception);
+            throw new InvalidArgumentException('Cannot decode queue message.', previous: $exception);
         } finally {
             restore_error_handler();
         }

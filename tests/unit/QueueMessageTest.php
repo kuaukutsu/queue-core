@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kuaukutsu\queue\core\tests\unit;
 
 use Closure;
+use ErrorException;
 use InvalidArgumentException;
 use kuaukutsu\queue\core\internal\QueuePayload;
 use kuaukutsu\queue\core\QueueContext;
@@ -14,6 +15,7 @@ use kuaukutsu\queue\core\tests\stub\Person;
 use kuaukutsu\queue\core\tests\stub\Schema;
 use kuaukutsu\queue\core\tests\stub\Task;
 use Testo\Assert;
+use Testo\Assert\Api\ExpectedException;
 use Testo\Codecov\Covers;
 use Testo\Core\Exception\SkipTest;
 use Testo\Data\DataProvider;
@@ -66,6 +68,36 @@ final class QueueMessageTest
         Assert::same($restored->context->createdAt, $context->createdAt);
     }
 
+    public function restoresCallerErrorHandlerAfterDecoding(): void
+    {
+        $callerHandler = static fn(): bool => false;
+        $probeHandler = static fn(): bool => false;
+        $task = new QueueTask(Task::class);
+        $message = serialize([$task, QueueContext::make(Schema::test)]);
+        $restoredCallerHandler = false;
+
+        set_error_handler($callerHandler);
+
+        try {
+            QueueMessage::makeFromMessage($message);
+
+            $previousHandler = set_error_handler($probeHandler);
+            restore_error_handler();
+            $restoredCallerHandler = $previousHandler === $callerHandler;
+        } finally {
+            $currentHandler = set_error_handler($probeHandler);
+            restore_error_handler();
+
+            if ($currentHandler !== $callerHandler) {
+                restore_error_handler();
+            }
+
+            restore_error_handler();
+        }
+
+        Assert::same($restoredCallerHandler, true);
+    }
+
     public function restoresAllowlistedObjectsAndRetainsSharedDtoIdentity(): void
     {
         $person = new Person('Ada');
@@ -90,7 +122,9 @@ final class QueueMessageTest
         $task = new QueueTask(Task::class, $inTask ? ['payload' => ['recipient' => $person]] : []);
         $context = QueueContext::make(Schema::test)->withExternal($inTask ? [] : ['trace' => ['recipient' => $person]]);
         $message = serialize([$task, $context]);
-        Expect::exception(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class)
+            ->withoutPrevious()
+            ->withMessageContaining(Person::class);
 
         QueueMessage::makeFromMessage($message);
     }
@@ -102,6 +136,14 @@ final class QueueMessageTest
         Expect::exception(InvalidArgumentException::class);
 
         QueueMessage::makeFromMessage($message, [Person::class]);
+    }
+
+    public function rejectsPairWithInvalidContextDirectly(): never
+    {
+        $task = new QueueTask(Task::class);
+        Expect::exception(InvalidArgumentException::class)->withoutPrevious();
+
+        QueueMessage::makeFromMessage(serialize([$task, null]));
     }
 
     public function roundTripsRecursiveArrayArguments(): void
@@ -132,6 +174,15 @@ final class QueueMessageTest
         Assert::same($firstAttempt->getIdempotencyKey(), '1.' . $task->getUuid());
         Assert::same($retry->getIdempotencyKey(), '2.' . $task->getUuid());
         Assert::same($otherMessage->getIdempotencyKey(), '1.' . $otherTask->getUuid());
+    }
+
+    public function preservesDefaultDecoderExceptionCode(): never
+    {
+        $task = new QueueTask(Task::class);
+        $context = QueueContext::make(Schema::test);
+        $message = substr(serialize([$task, $context]), 0, -1);
+
+        $this->expectInvalidMessage($message, expectedPreviousCode: 0);
     }
 
     /** @param Closure(QueueTask, QueueContext): string $buildMessage */
@@ -315,20 +366,43 @@ final class QueueMessageTest
         };
     }
 
-    private function expectInvalidMessage(string $message, bool $allowLegacy = false): never
-    {
+    private function expectInvalidMessage(
+        string $message,
+        bool $allowLegacy = false,
+        ?int $expectedPreviousCode = null,
+    ): never {
         $diagnostics = [];
-        set_error_handler(static function (int $level, string $message) use (&$diagnostics): bool {
+        $collector = static function (int $level, string $message) use (&$diagnostics): bool {
             $diagnostics[] = $message;
 
             return true;
-        });
-        Expect::exception(InvalidArgumentException::class);
+        };
+        $callerHandler = set_error_handler($collector);
+        $expectation = Expect::exception(InvalidArgumentException::class);
+        if ($expectedPreviousCode !== null) {
+            $expectation->withPrevious(
+                ErrorException::class,
+                static fn(ExpectedException $exception) => $exception->withCode($expectedPreviousCode),
+            );
+        }
 
         try {
             QueueMessage::makeFromMessage($message, [], $allowLegacy);
         } finally {
+            $probeHandler = static fn(): bool => false;
+            $currentHandler = set_error_handler($probeHandler);
             restore_error_handler();
+
+            if ($currentHandler !== $collector && $currentHandler !== $callerHandler) {
+                restore_error_handler();
+                $currentHandler = set_error_handler($probeHandler);
+                restore_error_handler();
+            }
+
+            if ($currentHandler === $collector) {
+                restore_error_handler();
+            }
+
             Assert::same($diagnostics, []);
         }
     }

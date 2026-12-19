@@ -95,4 +95,14 @@ final class QueueContextTest
         Assert::same(get_object_vars($restored), $expected);
         Assert::same($context->__serialize(), $expected);
     }
+
+    public function restoresZeroAttemptFromSerializedContext(): void
+    {
+        $context = QueueContext::make(Schema::test);
+        $serialized = str_replace('s:7:"attempt";i:1;', 's:7:"attempt";i:0;', serialize($context));
+
+        $restored = unserialize($serialized, ['allowed_classes' => [QueueContext::class]]);
+
+        Assert::same($restored->attempt, 0);
+    }
 }

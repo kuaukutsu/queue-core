@@ -8,6 +8,7 @@ use Amp\Cache\Cache;
 use Amp\Sync\KeyedMutex;
 use Amp\Sync\Lock;
 use Closure;
+use Fiber;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\interceptor\ExactlyOnceInterceptor;
 use kuaukutsu\queue\core\QueueContext;
@@ -20,6 +21,7 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
+use Throwable;
 
 #[Test]
 #[Covers(ExactlyOnceInterceptor::class)]
@@ -121,6 +123,71 @@ final class ExactlyOnceInterceptorTest
             [$nestedMessage->task->getUuid(), 1, 600],
             [$message->task->getUuid(), 1, 600],
         ]);
+    }
+
+    public function allowsIndependentFibersToAcquireTheSameTaskUuidWithTheSameMutex(): void
+    {
+        $message = $this->message();
+        $cache = new ExactlyOnceCacheFake();
+        $mutex = new ExactlyOnceFiberMutexFake();
+        $interceptor = new ExactlyOnceInterceptor($cache, $mutex);
+        $handler = new ExactlyOnceFiberHandler(suspendOnFirstCall: true);
+        $secondFailure = null;
+        $firstFiber = new Fiber(static function () use ($interceptor, $message, $handler): void {
+            $interceptor->intercept($message, $handler);
+        });
+        $secondFiber = new Fiber(static function () use ($interceptor, $message, $handler, &$secondFailure): void {
+            try {
+                $interceptor->intercept($message, $handler);
+            } catch (Throwable $failure) {
+                $secondFailure = $failure;
+            }
+        });
+
+        try {
+            $firstFiber->start();
+            $secondFiber->start();
+        } finally {
+            if ($firstFiber->isSuspended()) {
+                $firstFiber->resume();
+            }
+
+            if ($secondFiber->isSuspended()) {
+                $secondFiber->resume();
+            }
+        }
+
+        Assert::same($mutex->keys, [$message->task->getUuid(), $message->task->getUuid()]);
+        Assert::same($mutex->waitingAcquisitions, 1);
+        Assert::same($mutex->releases, 2);
+        Assert::null($secondFailure);
+        Assert::same($handler->calls, 1);
+        Assert::same($cache->sets, [[$message->task->getUuid(), 1, 600]]);
+    }
+
+    public function rejectsSameFiberReentryBeforeReacquiringAndClearsTheGuard(): void
+    {
+        $message = $this->message();
+        $cache = new ExactlyOnceCacheFake();
+        $mutex = new ExactlyOnceMutexFake();
+        $interceptor = new ExactlyOnceInterceptor($cache, $mutex);
+        $reentrantHandler = new ExactlyOnceFiberReentryHandler($interceptor, $message);
+        $retryCache = new ExactlyOnceCacheFake();
+        $retryInterceptor = new ExactlyOnceInterceptor($retryCache, $mutex);
+        $retryHandler = new ExactlyOnceHandlerSpy($mutex);
+        $fiber = new Fiber(static function () use ($interceptor, $message, $reentrantHandler, $retryInterceptor, $retryHandler): void {
+            $interceptor->intercept($message, $reentrantHandler);
+            $retryInterceptor->intercept($message, $retryHandler);
+        });
+
+        $fiber->start();
+
+        Assert::instanceOf($reentrantHandler->failure, LogicException::class);
+        Assert::same($mutex->acquisitions, 2);
+        Assert::same($mutex->releases, 2);
+        Assert::same($retryHandler->calls, 1);
+        Assert::same($cache->sets, [[$message->task->getUuid(), 1, 600]]);
+        Assert::same($retryCache->sets, [[$message->task->getUuid(), 1, 600]]);
     }
 
     public function releasesMutexAndPropagatesCacheReadFailure(): never
@@ -343,6 +410,81 @@ final class ExactlyOnceHandlerSpy implements HandlerInterface
 
         if ($this->calls === 1 && $this->firstFailure !== null) {
             throw $this->firstFailure;
+        }
+    }
+}
+
+final class ExactlyOnceFiberMutexFake implements KeyedMutex
+{
+    /** @var list<string> */
+    public array $keys = [];
+
+    public int $waitingAcquisitions = 0;
+
+    public int $releases = 0;
+
+    private bool $held = false;
+
+    public function acquire(string $key): Lock
+    {
+        $this->keys[] = $key;
+
+        if ($this->held) {
+            ++$this->waitingAcquisitions;
+            Fiber::suspend();
+        }
+
+        $this->held = true;
+
+        return new Lock(function (): void {
+            ++$this->releases;
+            $this->held = false;
+        });
+    }
+}
+
+final class ExactlyOnceFiberHandler implements HandlerInterface
+{
+    public int $calls = 0;
+
+    public function __construct(private bool $suspendOnFirstCall = false)
+    {
+    }
+
+    public function withInterceptors(\kuaukutsu\queue\core\interceptor\InterceptorInterface|string ...$interceptors): self
+    {
+        return $this;
+    }
+
+    public function handle(QueueMessage $message): void
+    {
+        ++$this->calls;
+
+        if ($this->suspendOnFirstCall && $this->calls === 1) {
+            Fiber::suspend();
+        }
+    }
+}
+
+final class ExactlyOnceFiberReentryHandler implements HandlerInterface
+{
+    public ?LogicException $failure = null;
+
+    public function __construct(private ExactlyOnceInterceptor $interceptor, private QueueMessage $message)
+    {
+    }
+
+    public function withInterceptors(\kuaukutsu\queue\core\interceptor\InterceptorInterface|string ...$interceptors): self
+    {
+        return $this;
+    }
+
+    public function handle(QueueMessage $message): void
+    {
+        try {
+            $this->interceptor->intercept($this->message, $this);
+        } catch (LogicException $failure) {
+            $this->failure = $failure;
         }
     }
 }

@@ -9,6 +9,7 @@ use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
 use Override;
 use ReflectionClass;
+use ReflectionParameter;
 use Throwable;
 
 /**
@@ -50,19 +51,19 @@ final readonly class ArgumentsVerifyInterceptor implements InterceptorInterface
             );
         }
 
-        $parameterNames = [];
-        $acceptsAdditionalNames = false;
-        foreach ($constructor?->getParameters() ?? [] as $parameter) {
-            if ($parameter->isVariadic()) {
-                $acceptsAdditionalNames = true;
-                break;
-            }
-
-            $parameterNames[$parameter->getName()] = true;
-        }
+        $parameterNames = $constructor?->isVariadic() === true
+            ? null
+            : array_map(
+                static fn(ReflectionParameter $parameter): string => $parameter->getName(),
+                $constructor?->getParameters() ?? [],
+            );
 
         foreach (array_keys($overrides) as $name) {
-            if (is_string($name) && $name !== '' && ($acceptsAdditionalNames || isset($parameterNames[$name]))) {
+            if (
+                is_string($name)
+                && $name !== ''
+                && ($parameterNames === null || in_array($name, $parameterNames, true))
+            ) {
                 continue;
             }
 
