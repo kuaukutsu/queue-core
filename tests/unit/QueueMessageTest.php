@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\tests\unit;
 
+use Closure;
 use InvalidArgumentException;
 use kuaukutsu\queue\core\internal\QueuePayload;
 use kuaukutsu\queue\core\QueueContext;
@@ -23,6 +24,8 @@ use Testo\Test;
 #[Test]
 #[Covers(QueueMessage::class)]
 #[Covers(QueuePayload::class)]
+#[Covers(QueueContext::class)]
+#[Covers(QueueTask::class)]
 final class QueueMessageTest
 {
     // Base64 of igbinary_serialize([new QueueTask(Task::class), QueueContext::make(Schema::test)]).
@@ -131,48 +134,62 @@ final class QueueMessageTest
         Assert::same($otherMessage->getIdempotencyKey(), '1.' . $otherTask->getUuid());
     }
 
+    /** @param Closure(QueueTask, QueueContext): string $buildMessage */
     #[DataProvider('invalidNativeMessages')]
-    #[Covers(QueueMessage::class)]
-    #[Covers(QueuePayload::class)]
-    #[Covers(QueueContext::class, '__unserialize')]
-    #[Covers(QueueTask::class, '__unserialize')]
-    public function rejectsInvalidNativeMessagesWithoutPhpDiagnostics(string $message): never
-    {
-        $this->expectInvalidMessage($message);
-    }
-
-    /** @return iterable<non-empty-string, array{string}> */
-    public static function invalidNativeMessages(): iterable
+    public function rejectsInvalidNativeMessagesWithoutPhpDiagnostics(Closure $buildMessage): never
     {
         $task = new QueueTask(Task::class);
         $context = QueueContext::make(Schema::test);
-        $message = serialize([$task, $context]);
+        $message = $buildMessage($task, $context);
 
-        yield 'empty message' => [''];
-        yield 'serialized string' => [serialize('queue')];
-        yield 'serialized null' => [serialize(null)];
-        yield 'serialized false' => [serialize(false)];
-        yield 'missing context' => [serialize([$task])];
-        yield 'extra element' => [serialize([$task, $context, 'unused'])];
-        yield 'named keys' => [serialize(['task' => $task, 'context' => $context])];
-        yield 'nonconsecutive keys' => [serialize([0 => $task, 2 => $context])];
-        yield 'reversed keys' => [serialize([1 => $context, 0 => $task])];
-        yield 'reversed element types' => [serialize([$context, $task])];
-        yield 'null context' => [serialize([$task, null])];
-        yield 'truncated message' => [substr($message, 0, -1)];
-        yield 'trailing bytes' => [$message . 'trailing'];
+        $this->expectInvalidMessage($message);
+    }
 
-        foreach ([$task, $context] as $part) {
-            $fields = $part->__serialize();
-            foreach (array_keys($fields) as $name) {
-                yield "missing $name" => [self::withFields($message, $part, array_diff_key($fields, [$name => null]))];
-                yield "invalid $name type" => [
-                    self::withFields($message, $part, array_replace($fields, [$name => null])),
-                ];
+    /** @return iterable<non-empty-string, array{Closure(QueueTask, QueueContext): string}> */
+    public static function invalidNativeMessages(): iterable
+    {
+        yield 'empty message' => [static fn(): string => ''];
+        yield 'serialized string' => [static fn(): string => serialize('queue')];
+        yield 'serialized null' => [static fn(): string => serialize(null)];
+        yield 'serialized false' => [static fn(): string => serialize(false)];
+        yield 'missing context' => [static fn(QueueTask $task): string => serialize([$task])];
+        yield 'extra element' => [
+            static fn(QueueTask $task, QueueContext $context): string => serialize([$task, $context, 'unused']),
+        ];
+        yield 'named keys' => [
+            static fn(QueueTask $task, QueueContext $context): string => serialize([
+                'task' => $task,
+                'context' => $context,
+            ]),
+        ];
+        yield 'nonconsecutive keys' => [
+            static fn(QueueTask $task, QueueContext $context): string => serialize([0 => $task, 2 => $context]),
+        ];
+        yield 'reversed keys' => [
+            static fn(QueueTask $task, QueueContext $context): string => serialize([1 => $context, 0 => $task]),
+        ];
+        yield 'reversed element types' => [
+            static fn(QueueTask $task, QueueContext $context): string => serialize([$context, $task]),
+        ];
+        yield 'null context' => [static fn(QueueTask $task): string => serialize([$task, null])];
+        yield 'truncated message' => [
+            static fn(QueueTask $task, QueueContext $context): string => substr(serialize([$task, $context]), 0, -1),
+        ];
+        yield 'trailing bytes' => [
+            static fn(QueueTask $task, QueueContext $context): string => serialize([$task, $context]) . 'trailing',
+        ];
+
+        $requiredFields = [
+            QueueTask::class => ['uuid', 'target', 'arguments'],
+            QueueContext::class => ['attempt', 'timeout', 'routingKey', 'createdAt', 'external'],
+        ];
+        foreach ($requiredFields as $class => $fields) {
+            foreach ($fields as $name) {
+                yield "missing $name" => [self::messageWithFields($class, [], $name)];
+                yield "invalid $name type" => [self::messageWithFields($class, [$name => null])];
             }
         }
 
-        $taskFields = $task->__serialize();
         $invalidTaskFields = [
             'extra task field' => ['note' => 'unused'],
             'empty UUID' => ['uuid' => ''],
@@ -180,10 +197,9 @@ final class QueueMessageTest
             'positional task argument' => ['arguments' => ['Ada']],
         ];
         foreach ($invalidTaskFields as $label => $changes) {
-            yield $label => [self::withFields($message, $task, array_replace($taskFields, $changes))];
+            yield $label => [self::messageWithFields(QueueTask::class, $changes)];
         }
 
-        $contextFields = $context->__serialize();
         $invalidContextFields = [
             'extra context field' => ['note' => 'unused'],
             'negative attempt' => ['attempt' => -1],
@@ -193,7 +209,7 @@ final class QueueMessageTest
             'unnamed context attribute' => ['external' => ['' => 'request-1']],
         ];
         foreach ($invalidContextFields as $label => $changes) {
-            yield $label => [self::withFields($message, $context, array_replace($contextFields, $changes))];
+            yield $label => [self::messageWithFields(QueueContext::class, $changes)];
         }
     }
 
@@ -276,13 +292,27 @@ final class QueueMessageTest
         return pack('N', $version) . substr($message, 4);
     }
 
-    /** @param array<string, mixed> $fields */
-    private static function withFields(string $message, QueueTask|QueueContext $part, array $fields): string
-    {
-        $className = $part::class;
-        $object = sprintf('O:%d:"%s":%s', strlen($className), $className, substr(serialize($fields), 2));
+    /**
+     * @param class-string<QueueTask|QueueContext> $class
+     * @param array<string, mixed> $changes
+     * @return Closure(QueueTask, QueueContext): string
+     */
+    private static function messageWithFields(
+        string $class,
+        array $changes,
+        ?string $missingField = null,
+    ): Closure {
+        return static function (QueueTask $task, QueueContext $context) use ($class, $changes, $missingField): string {
+            $part = $class === QueueTask::class ? $task : $context;
+            $fields = array_replace($part->__serialize(), $changes);
+            if ($missingField !== null) {
+                unset($fields[$missingField]);
+            }
 
-        return str_replace(serialize($part), $object, $message);
+            $object = sprintf('O:%d:"%s":%s', strlen($class), $class, substr(serialize($fields), 2));
+
+            return str_replace(serialize($part), $object, serialize([$task, $context]));
+        };
     }
 
     private function expectInvalidMessage(string $message, bool $allowLegacy = false): never
