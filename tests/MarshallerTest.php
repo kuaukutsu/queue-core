@@ -11,11 +11,14 @@ use kuaukutsu\queue\core\QueueTask;
 use kuaukutsu\queue\core\tests\stub\Person;
 use kuaukutsu\queue\core\tests\stub\Schema;
 use kuaukutsu\queue\core\tests\stub\Task;
-use PHPUnit\Framework\TestCase;
+use Testo\Assert;
+use Testo\Expect;
+use Testo\Test;
 
-final class MarshallerTest extends TestCase
+#[Test]
+final class MarshallerTest
 {
-    public function testMarshall(): void
+    public function marshall(): void
     {
         $task = new QueueTask(Task::class, ['person' => new Person('test')]);
         $message = QueueMessage::makeMessage(
@@ -23,11 +26,11 @@ final class MarshallerTest extends TestCase
             QueueContext::make(Schema::test),
         );
 
-        self::assertStringContainsString(Task::class, $message);
-        self::assertStringContainsString($task->getUuid(), $message);
+        Assert::string($message)->contains(Task::class);
+        Assert::string($message)->contains($task->getUuid());
     }
 
-    public function testUnmarshall(): void
+    public function unmarshall(): void
     {
         $task = new QueueTask(Task::class, ['person' => new Person('test')]);
         $message = QueueMessage::makeMessage(
@@ -36,18 +39,20 @@ final class MarshallerTest extends TestCase
         );
 
         $queueMesage = QueueMessage::makeFromMessage($message);
-        self::assertEquals($task->getUuid(), $queueMesage->task->getUuid());
+        Assert::same($queueMesage->task->getUuid(), $task->getUuid());
     }
 
-    public function testUnmarshallMessageEmpty(): void
+    public function unmarshallMessageEmpty(): never
     {
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
+
         QueueMessage::makeFromMessage('');
     }
 
-    public function testUnmarshallMessageNotValid(): void
+    public function unmarshallMessageNotValid(): never
     {
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
+
         QueueMessage::makeFromMessage(serialize(''));
     }
 }
