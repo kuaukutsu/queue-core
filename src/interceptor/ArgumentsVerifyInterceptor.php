@@ -59,7 +59,11 @@ final readonly class ArgumentsVerifyInterceptor implements InterceptorInterface
             );
 
         foreach (array_keys($overrides) as $name) {
-            if (is_string($name) && $name !== '' && ($parameterNames === null || in_array($name, $parameterNames, true))) {
+            if (
+                is_string($name)
+                && $name !== ''
+                && ($parameterNames === null || in_array($name, $parameterNames, true))
+            ) {
                 continue;
             }
 
