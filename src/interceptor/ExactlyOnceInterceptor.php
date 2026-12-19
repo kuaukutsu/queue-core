@@ -6,8 +6,10 @@ namespace kuaukutsu\queue\core\interceptor;
 
 use Amp\Cache\Cache;
 use Amp\Sync\KeyedMutex;
+use Fiber;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
+use LogicException;
 use Override;
 use Throwable;
 
@@ -29,23 +31,43 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
     /**
      * Suppresses repeated execution of the same task UUID while its success marker is cached.
      *
+     * @throws LogicException If this execution context is already processing the UUID with the same mutex.
      * @throws Throwable If locking, caching, or downstream handling fails.
      */
     #[Override]
     public function intercept(QueueMessage $message, HandlerInterface $handler): void
     {
+        /** @var array<string, true> $activeCalls */
+        static $activeCalls = [];
+
         $uuid = $message->task->getUuid();
-        $lock = $this->mutex->acquire($uuid);
+        $fiber = Fiber::getCurrent();
+        $executionId = $fiber === null ? 0 : spl_object_id($fiber);
+        $guardKey = $executionId . ':' . spl_object_id($this->mutex) . ':' . $uuid;
+
+        if (isset($activeCalls[$guardKey])) {
+            throw new LogicException(
+                sprintf('Reentrant ExactlyOnceInterceptor call for task UUID "%s" with the same mutex.', $uuid),
+            );
+        }
+
+        $activeCalls[$guardKey] = true;
 
         try {
-            if ($this->cache->get($uuid) !== null) {
-                return;
-            }
+            $lock = $this->mutex->acquire($uuid);
 
-            $handler->handle($message);
-            $this->cache->set($uuid, 1, $this->ttl);
+            try {
+                if ($this->cache->get($uuid) !== null) {
+                    return;
+                }
+
+                $handler->handle($message);
+                $this->cache->set($uuid, 1, $this->ttl);
+            } finally {
+                $lock->release();
+            }
         } finally {
-            $lock->release();
+            unset($activeCalls[$guardKey]);
         }
     }
 }
