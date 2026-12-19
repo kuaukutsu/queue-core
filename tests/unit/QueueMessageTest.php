@@ -92,7 +92,7 @@ final class QueueMessageTest
         $task = new QueueTask(Task::class, $inTask ? ['payload' => ['recipient' => $person]] : []);
         $context = QueueContext::make(Schema::test)->withExternal($inTask ? [] : ['trace' => ['recipient' => $person]]);
         $message = serialize([$task, $context]);
-        Expect::exception(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class)->withoutPrevious();
 
         QueueMessage::makeFromMessage($message);
     }
