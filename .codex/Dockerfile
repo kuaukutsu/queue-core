@@ -44,9 +44,17 @@ EOF
 USER $UID
 WORKDIR $WORKDIR
 
+# PATH
+ENV PATH="/home/developer/.local/bin:${PATH}"
+
+# rtk https://github.com/rtk-ai/rtk
+RUN <<EOF
+    curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh
+    rtk init --codex
+EOF
+
 # herdr
 RUN curl -fsSL https://releases.herdr.dev/app/install.sh | sh
-ENV PATH="/home/developer/.local/bin:${PATH}"
 
 RUN <<EOF
   git config --global user.name "Dmitriy Krivopalov"
