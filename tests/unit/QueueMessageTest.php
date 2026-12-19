@@ -372,11 +372,12 @@ final class QueueMessageTest
         ?int $expectedPreviousCode = null,
     ): never {
         $diagnostics = [];
-        set_error_handler(static function (int $level, string $message) use (&$diagnostics): bool {
+        $collector = static function (int $level, string $message) use (&$diagnostics): bool {
             $diagnostics[] = $message;
 
             return true;
-        });
+        };
+        $callerHandler = set_error_handler($collector);
         $expectation = Expect::exception(InvalidArgumentException::class);
         if ($expectedPreviousCode !== null) {
             $expectation->withPrevious(
@@ -388,7 +389,20 @@ final class QueueMessageTest
         try {
             QueueMessage::makeFromMessage($message, [], $allowLegacy);
         } finally {
+            $probeHandler = static fn(): bool => false;
+            $currentHandler = set_error_handler($probeHandler);
             restore_error_handler();
+
+            if ($currentHandler !== $collector && $currentHandler !== $callerHandler) {
+                restore_error_handler();
+                $currentHandler = set_error_handler($probeHandler);
+                restore_error_handler();
+            }
+
+            if ($currentHandler === $collector) {
+                restore_error_handler();
+            }
+
             Assert::same($diagnostics, []);
         }
     }
