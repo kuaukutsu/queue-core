@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core;
 
-use Serializable;
 use kuaukutsu\queue\core\internal\SerializableDeprecated;
+use Serializable;
 
 /**
  * @api

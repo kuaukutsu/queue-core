@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\exception;
 
-use Throwable;
-use RuntimeException;
 use Psr\Container\ContainerExceptionInterface;
+use RuntimeException;
+use Throwable;
 
 final class FactoryException extends RuntimeException implements ContainerExceptionInterface
 {

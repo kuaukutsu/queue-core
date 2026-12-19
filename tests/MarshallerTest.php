@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace kuaukutsu\queue\core\tests;
 
 use InvalidArgumentException;
-use PHPUnit\Framework\TestCase;
 use kuaukutsu\queue\core\QueueContext;
 use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\QueueTask;
 use kuaukutsu\queue\core\tests\stub\Person;
 use kuaukutsu\queue\core\tests\stub\Schema;
 use kuaukutsu\queue\core\tests\stub\Task;
+use PHPUnit\Framework\TestCase;
 
 final class MarshallerTest extends TestCase
 {
@@ -20,7 +20,7 @@ final class MarshallerTest extends TestCase
         $task = new QueueTask(Task::class, ['person' => new Person('test')]);
         $message = QueueMessage::makeMessage(
             $task,
-            QueueContext::make(Schema::test)
+            QueueContext::make(Schema::test),
         );
 
         self::assertStringContainsString(Task::class, $message);
@@ -32,7 +32,7 @@ final class MarshallerTest extends TestCase
         $task = new QueueTask(Task::class, ['person' => new Person('test')]);
         $message = QueueMessage::makeMessage(
             $task,
-            QueueContext::make(Schema::test)
+            QueueContext::make(Schema::test),
         );
 
         $queueMesage = QueueMessage::makeFromMessage($message);

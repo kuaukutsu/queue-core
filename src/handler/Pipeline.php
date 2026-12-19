@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\handler;
 
-use Override;
-use Throwable;
 use kuaukutsu\queue\core\exception\FactoryException;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
-use kuaukutsu\queue\core\TaskInterface;
 use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\QueueTask;
+use kuaukutsu\queue\core\TaskInterface;
+use Override;
+use Throwable;
 
 /**
  * @see https://github.com/spiral/framework/blob/master/src/Interceptors/src/Handler/InterceptorPipeline.php
@@ -33,7 +33,7 @@ final class Pipeline implements HandlerInterface
     }
 
     #[Override]
-    public function withInterceptors(InterceptorInterface | string ...$interceptors): self
+    public function withInterceptors(InterceptorInterface|string ...$interceptors): self
     {
         $clone = clone $this;
         $clone->interceptors = [];
@@ -53,6 +53,7 @@ final class Pipeline implements HandlerInterface
     {
         if (isset($this->interceptors[$this->position])) {
             $this->interceptors[$this->position]->intercept($message, $this->next());
+
             return;
         }
 
@@ -85,6 +86,7 @@ final class Pipeline implements HandlerInterface
     {
         $pipeline = clone $this;
         ++$pipeline->position;
+
         return $pipeline;
     }
 }

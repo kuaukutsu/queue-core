@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\interceptor;
 
-use Throwable;
-use kuaukutsu\queue\core\QueueMessage;
 use kuaukutsu\queue\core\handler\HandlerInterface;
+use kuaukutsu\queue\core\QueueMessage;
+use Throwable;
 
 interface InterceptorInterface
 {

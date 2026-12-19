@@ -17,24 +17,6 @@ RUN <<EOF
     fi
 EOF
 
-FROM build AS cli
-
-USER $UID
-WORKDIR $WORKDIR
-
-RUN <<EOF
-  git config --global user.name "Dmitriy Krivopalov"
-  git config --global user.email "dimarik82@gmail.com"
-EOF
-
-ENTRYPOINT ["entrypoint.sh"]
-CMD ["bash", "-l"]
-
-FROM build AS agent
-
-# extensions for debug and tests
-RUN install-php-extensions pcov xdebug
-
 # composer
 COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
 RUN <<EOF
@@ -42,6 +24,11 @@ RUN <<EOF
     chown developer /var/.composer
 EOF
 ENV COMPOSER_CACHE_DIR=/var/.composer
+
+FROM build AS agent
+
+# extensions for debug and tests
+RUN install-php-extensions pcov xdebug
 
 USER $UID
 WORKDIR $WORKDIR

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace kuaukutsu\queue\core;
 
 use Closure;
-use Throwable;
-use Psr\Container\ContainerExceptionInterface;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
+use Psr\Container\ContainerExceptionInterface;
+use Throwable;
 
 /**
  * @api
@@ -24,7 +24,7 @@ interface BuilderInterface
      * @throws ContainerExceptionInterface
      * @noinspection PhpDocSignatureInspection
      */
-    public function withInterceptors(InterceptorInterface | string ...$interceptors): self;
+    public function withInterceptors(InterceptorInterface|string ...$interceptors): self;
 
     public function buildPublisher(): PublisherInterface;
 

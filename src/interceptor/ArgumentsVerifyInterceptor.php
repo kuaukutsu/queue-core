@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\interceptor;
 
-use Override;
 use kuaukutsu\queue\core\exception\FactoryException;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
+use Override;
 
 /**
  * @api

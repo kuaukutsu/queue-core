@@ -30,7 +30,7 @@ final readonly class QueueMessage
                 [
                     $task,
                     $context,
-                ]
+                ],
             );
         }
 
@@ -41,7 +41,7 @@ final readonly class QueueMessage
             [
                 $task,
                 $context,
-            ]
+            ],
         );
     }
 
@@ -59,7 +59,7 @@ final readonly class QueueMessage
                 || str_starts_with($message, 'a:2') === false
             ) {
                 throw new InvalidArgumentException(
-                    'Message must contain an array of two elements: QueueTask and QueueContext.'
+                    'Message must contain an array of two elements: QueueTask and QueueContext.',
                 );
             }
 
@@ -70,8 +70,7 @@ final readonly class QueueMessage
                         QueueTask::class,
                         QueueContext::class,
                     ],
-
-                ]
+                ],
             );
         }
 
