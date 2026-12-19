@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace kuaukutsu\queue\core\tests\unit;
 
 use Closure;
+use ErrorException;
 use InvalidArgumentException;
 use kuaukutsu\queue\core\internal\QueuePayload;
 use kuaukutsu\queue\core\QueueContext;
@@ -14,6 +15,7 @@ use kuaukutsu\queue\core\tests\stub\Person;
 use kuaukutsu\queue\core\tests\stub\Schema;
 use kuaukutsu\queue\core\tests\stub\Task;
 use Testo\Assert;
+use Testo\Assert\Api\ExpectedException;
 use Testo\Codecov\Covers;
 use Testo\Core\Exception\SkipTest;
 use Testo\Data\DataProvider;
@@ -132,6 +134,15 @@ final class QueueMessageTest
         Assert::same($firstAttempt->getIdempotencyKey(), '1.' . $task->getUuid());
         Assert::same($retry->getIdempotencyKey(), '2.' . $task->getUuid());
         Assert::same($otherMessage->getIdempotencyKey(), '1.' . $otherTask->getUuid());
+    }
+
+    public function preservesDefaultDecoderExceptionCode(): never
+    {
+        $task = new QueueTask(Task::class);
+        $context = QueueContext::make(Schema::test);
+        $message = substr(serialize([$task, $context]), 0, -1);
+
+        $this->expectInvalidMessage($message, expectedPreviousCode: 0);
     }
 
     /** @param Closure(QueueTask, QueueContext): string $buildMessage */
@@ -315,15 +326,24 @@ final class QueueMessageTest
         };
     }
 
-    private function expectInvalidMessage(string $message, bool $allowLegacy = false): never
-    {
+    private function expectInvalidMessage(
+        string $message,
+        bool $allowLegacy = false,
+        ?int $expectedPreviousCode = null,
+    ): never {
         $diagnostics = [];
         set_error_handler(static function (int $level, string $message) use (&$diagnostics): bool {
             $diagnostics[] = $message;
 
             return true;
         });
-        Expect::exception(InvalidArgumentException::class);
+        $expectation = Expect::exception(InvalidArgumentException::class);
+        if ($expectedPreviousCode !== null) {
+            $expectation->withPrevious(
+                ErrorException::class,
+                static fn(ExpectedException $exception) => $exception->withCode($expectedPreviousCode),
+            );
+        }
 
         try {
             QueueMessage::makeFromMessage($message, [], $allowLegacy);
