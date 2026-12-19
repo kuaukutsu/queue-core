@@ -8,25 +8,67 @@ use kuaukutsu\queue\core\exception\FactoryException;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
 use Override;
+use ReflectionClass;
+use Throwable;
 
 /**
  * @api
  */
 final readonly class ArgumentsVerifyInterceptor implements InterceptorInterface
 {
+    /**
+     * Verifies supplied constructor override names. Variadics accept additional named overrides.
+     * The factory resolves omitted parameters. Tasks without a constructor accept an empty override set.
+     *
+     * @throws FactoryException If the constructor cannot be inspected or an override name is unknown.
+     * @throws Throwable While executing a deferred task.
+     */
     #[Override]
     public function intercept(QueueMessage $message, HandlerInterface $handler): void
     {
-        $taskArgs = array_keys($message->task->arguments);
-        $targetArgs = array_keys(get_class_vars($message->task->target));
+        $this->verifyOverrides($message->task->target, $message->task->arguments);
+        $handler->handle($message);
+    }
 
-        if (
-            $targetArgs !== []
-            && (count($targetArgs) !== count($taskArgs) || array_diff($targetArgs, $taskArgs) !== [])
-        ) {
-            throw new FactoryException('Arguments of the target do not match.');
+    /**
+     * @param class-string $target
+     * @param array<array-key, mixed> $overrides
+     * @throws FactoryException
+     */
+    private function verifyOverrides(string $target, array $overrides): void
+    {
+        if ($overrides === []) {
+            return;
         }
 
-        $handler->handle($message);
+        try {
+            $constructor = (new ReflectionClass($target))->getConstructor();
+        } catch (Throwable $exception) {
+            throw new FactoryException(
+                sprintf('Unable to inspect the constructor of task "%s".', $target),
+                $exception,
+            );
+        }
+
+        $parameterNames = [];
+        $acceptsAdditionalNames = false;
+        foreach ($constructor?->getParameters() ?? [] as $parameter) {
+            if ($parameter->isVariadic()) {
+                $acceptsAdditionalNames = true;
+                break;
+            }
+
+            $parameterNames[$parameter->getName()] = true;
+        }
+
+        foreach (array_keys($overrides) as $name) {
+            if (is_string($name) && $name !== '' && ($acceptsAdditionalNames || isset($parameterNames[$name]))) {
+                continue;
+            }
+
+            throw new FactoryException(
+                sprintf('Unknown constructor override "%s" for task "%s".', $name, $target),
+            );
+        }
     }
 }

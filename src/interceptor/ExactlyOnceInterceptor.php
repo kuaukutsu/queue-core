@@ -6,9 +6,12 @@ namespace kuaukutsu\queue\core\interceptor;
 
 use Amp\Cache\Cache;
 use Amp\Sync\KeyedMutex;
+use Fiber;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
+use LogicException;
 use Override;
+use Throwable;
 
 /**
  * @api
@@ -25,22 +28,46 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
     ) {
     }
 
+    /**
+     * Suppresses repeated execution of the same task UUID while its success marker is cached.
+     *
+     * @throws LogicException If this execution context is already processing the UUID with the same mutex.
+     * @throws Throwable If locking, caching, or downstream handling fails.
+     */
     #[Override]
     public function intercept(QueueMessage $message, HandlerInterface $handler): void
     {
-        $lock = $this->mutex->acquire($message->task->getUuid());
+        /** @var array<string, true> $activeCalls */
+        static $activeCalls = [];
 
-        try {
-            if ($this->cache->get($message->task->getUuid()) !== null) {
-                // interrupt execution
-                return;
-            }
+        $uuid = $message->task->getUuid();
+        $fiber = Fiber::getCurrent();
+        $executionId = $fiber === null ? 0 : spl_object_id($fiber);
+        $guardKey = $executionId . ':' . spl_object_id($this->mutex) . ':' . $uuid;
 
-            $this->cache->set($message->task->getUuid(), 1, $this->ttl);
-        } finally {
-            $lock->release();
+        if (isset($activeCalls[$guardKey])) {
+            throw new LogicException(
+                sprintf('Reentrant ExactlyOnceInterceptor call for task UUID "%s" with the same mutex.', $uuid),
+            );
         }
 
-        $handler->handle($message);
+        $activeCalls[$guardKey] = true;
+
+        try {
+            $lock = $this->mutex->acquire($uuid);
+
+            try {
+                if ($this->cache->get($uuid) !== null) {
+                    return;
+                }
+
+                $handler->handle($message);
+                $this->cache->set($uuid, 1, $this->ttl);
+            } finally {
+                $lock->release();
+            }
+        } finally {
+            unset($activeCalls[$guardKey]);
+        }
     }
 }

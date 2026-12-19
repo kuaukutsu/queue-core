@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core;
 
+use InvalidArgumentException;
+use kuaukutsu\queue\core\internal\QueuePayload;
 use kuaukutsu\queue\core\internal\SerializableDeprecated;
 use Serializable;
 
@@ -83,6 +85,15 @@ final readonly class QueueContext implements Serializable
         );
     }
 
+    /**
+     * @return array{
+     *     attempt: non-negative-int,
+     *     timeout: non-negative-int,
+     *     routingKey: non-empty-string,
+     *     createdAt: string,
+     *     external: array<non-empty-string, mixed>,
+     * }
+     */
     public function __serialize(): array
     {
         return [
@@ -95,20 +106,37 @@ final readonly class QueueContext implements Serializable
     }
 
     /**
-     * @param array{
-     *     "attempt": non-negative-int,
-     *     "timeout": non-negative-int,
-     *     "routingKey": non-empty-string,
-     *     "createdAt": non-empty-string,
-     *     "external": array<non-empty-string, mixed>,
-     * } $data
+     * @param array<array-key, mixed> $data
+     * @throws InvalidArgumentException if the serialized context has invalid fields
      */
     public function __unserialize(array $data): void
     {
-        $this->attempt = $data['attempt'];
-        $this->timeout = $data['timeout'];
-        $this->routingKey = $data['routingKey'];
-        $this->createdAt = $data['createdAt'];
-        $this->external = $data['external'];
+        $attempt = $data['attempt'] ?? null;
+        $timeout = $data['timeout'] ?? null;
+        $routingKey = $data['routingKey'] ?? null;
+        $createdAt = $data['createdAt'] ?? null;
+        $external = $data['external'] ?? null;
+        if (
+            count($data) !== 5
+            || is_int($attempt) === false
+            || $attempt < 0
+            || is_int($timeout) === false
+            || $timeout < 0
+            || is_string($routingKey) === false
+            || $routingKey === ''
+            || is_string($createdAt) === false
+            || $createdAt === ''
+            || is_array($external) === false
+        ) {
+            throw new InvalidArgumentException('Invalid QueueContext fields.');
+        }
+
+        QueuePayload::assertNamedEntries($external);
+
+        $this->attempt = $attempt;
+        $this->timeout = $timeout;
+        $this->routingKey = $routingKey;
+        $this->createdAt = $createdAt;
+        $this->external = $external;
     }
 }

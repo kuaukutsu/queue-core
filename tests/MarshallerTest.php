@@ -38,8 +38,8 @@ final class MarshallerTest
             QueueContext::make(Schema::test),
         );
 
-        $queueMesage = QueueMessage::makeFromMessage($message);
-        Assert::same($queueMesage->task->getUuid(), $task->getUuid());
+        $queueMessage = QueueMessage::makeFromMessage($message, allowedClasses: [Person::class]);
+        Assert::same($queueMessage->task->getUuid(), $task->getUuid());
     }
 
     public function unmarshallMessageEmpty(): never
