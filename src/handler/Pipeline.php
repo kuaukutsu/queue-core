@@ -7,7 +7,6 @@ namespace kuaukutsu\queue\core\handler;
 use kuaukutsu\queue\core\exception\FactoryException;
 use kuaukutsu\queue\core\interceptor\InterceptorInterface;
 use kuaukutsu\queue\core\QueueMessage;
-use kuaukutsu\queue\core\QueueTask;
 use kuaukutsu\queue\core\TaskInterface;
 use Override;
 use Throwable;
@@ -35,17 +34,16 @@ final class Pipeline implements HandlerInterface
     #[Override]
     public function withInterceptors(InterceptorInterface|string ...$interceptors): self
     {
-        $clone = clone $this;
-        $clone->interceptors = [];
+        $pipeline = new self($this->factory);
         foreach ($interceptors as $interceptor) {
             if (is_string($interceptor)) {
                 $interceptor = $this->factory->make($interceptor);
             }
 
-            $clone->interceptors[] = $interceptor;
+            $pipeline->interceptors[] = $interceptor;
         }
 
-        return $clone;
+        return $pipeline;
     }
 
     #[Override]
@@ -57,28 +55,23 @@ final class Pipeline implements HandlerInterface
             return;
         }
 
-        $this->makeHandler($message->task)->handle($message->context);
+        $this->makeHandler($message->task->target, $message->task->arguments)->handle($message->context);
     }
 
     /**
+     * @param array<non-empty-string, mixed> $arguments
      * @throws FactoryException
      */
-    private function makeHandler(QueueTask $task): TaskInterface
+    private function makeHandler(string $target, array $arguments): TaskInterface
     {
         try {
-            $handler = $this->factory->make(
-                $task->target,
-                $task->arguments,
-            );
+            if (is_a($target, TaskInterface::class, true)) {
+                return $this->factory->make($target, $arguments);
+            }
         } catch (Throwable $exception) {
-            throw new FactoryException('Target must implement the TaskInterface.', $exception);
+            throw new FactoryException(sprintf('Unable to resolve task target "%s".', $target), $exception);
         }
 
-        if ($handler instanceof TaskInterface) {
-            return $handler;
-        }
-
-        /** @phpstan-ignore deadCode.unreachable */
         throw new FactoryException('Target must implement the TaskInterface.');
     }
 

@@ -9,6 +9,7 @@ use Amp\Sync\KeyedMutex;
 use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
 use Override;
+use Throwable;
 
 /**
  * @api
@@ -25,22 +26,26 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
     ) {
     }
 
+    /**
+     * Suppresses repeated execution of the same task UUID while its success marker is cached.
+     *
+     * @throws Throwable If locking, caching, or downstream handling fails.
+     */
     #[Override]
     public function intercept(QueueMessage $message, HandlerInterface $handler): void
     {
-        $lock = $this->mutex->acquire($message->task->getUuid());
+        $uuid = $message->task->getUuid();
+        $lock = $this->mutex->acquire($uuid);
 
         try {
-            if ($this->cache->get($message->task->getUuid()) !== null) {
-                // interrupt execution
+            if ($this->cache->get($uuid) !== null) {
                 return;
             }
 
-            $this->cache->set($message->task->getUuid(), 1, $this->ttl);
+            $handler->handle($message);
+            $this->cache->set($uuid, 1, $this->ttl);
         } finally {
             $lock->release();
         }
-
-        $handler->handle($message);
     }
 }
