@@ -27,8 +27,19 @@ ENV COMPOSER_CACHE_DIR=/var/.composer
 
 FROM build AS agent
 
+# actionlint: для локальной проверки схемы, выражений и команд GitHub Actions
+COPY --from=rhysd/actionlint:1.7.12 /usr/local/bin/actionlint /usr/local/bin/actionlint
+RUN apk add --no-cache shellcheck
+
 # extensions for debug and tests
 RUN install-php-extensions pcov xdebug
+
+# igbinary: ставим в каталог расширений, но не включаем глобально
+RUN <<EOF
+    set -eu
+    install-php-extensions igbinary
+    rm -f "$(php-config --ini-dir)"/*igbinary*.ini
+EOF
 
 USER $UID
 WORKDIR $WORKDIR
