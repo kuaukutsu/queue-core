@@ -62,5 +62,6 @@ jobs:
 
       - name: Require full source line coverage across both runs
         run: |
+          php .github/scripts/tests/check-line-coverage.php
           php .github/scripts/check-line-coverage.php \
             "$RUNNER_TEMP/coverage-igbinary.xml" "$RUNNER_TEMP/coverage-no-igbinary-decoder.xml"
