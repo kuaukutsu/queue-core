@@ -7,6 +7,7 @@
   "threads": "max",
   "minCoveredMsi": 99,
   "testFramework": "testo",
+  "staticAnalysisTool": "phpstan",
   "mutators": {
     "@default": true
   },
