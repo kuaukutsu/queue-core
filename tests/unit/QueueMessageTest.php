@@ -106,6 +106,14 @@ final class QueueMessageTest
         QueueMessage::makeFromMessage($message, [Person::class]);
     }
 
+    public function rejectsPairWithInvalidContextDirectly(): never
+    {
+        $task = new QueueTask(Task::class);
+        Expect::exception(InvalidArgumentException::class)->withoutPrevious();
+
+        QueueMessage::makeFromMessage(serialize([$task, null]));
+    }
+
     public function roundTripsRecursiveArrayArguments(): void
     {
         $metadata = ['requestId' => 'request-1'];
