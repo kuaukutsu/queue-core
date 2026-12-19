@@ -42,8 +42,8 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
 
         $uuid = $message->task->getUuid();
         $fiber = Fiber::getCurrent();
-        $executionId = $fiber === null ? 0 : spl_object_id($fiber);
-        $guardKey = $executionId . ':' . spl_object_id($this->mutex) . ':' . $uuid;
+        $executionId = $fiber === null ? 'main' : sprintf('fiber:%d', spl_object_id($fiber));
+        $guardKey = sprintf('%s:%d:%s', $executionId, spl_object_id($this->mutex), $uuid);
 
         if (isset($activeCalls[$guardKey])) {
             throw new LogicException(
