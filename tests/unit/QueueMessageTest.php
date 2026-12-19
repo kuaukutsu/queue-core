@@ -68,6 +68,36 @@ final class QueueMessageTest
         Assert::same($restored->context->createdAt, $context->createdAt);
     }
 
+    public function restoresCallerErrorHandlerAfterDecoding(): void
+    {
+        $callerHandler = static fn(): bool => false;
+        $probeHandler = static fn(): bool => false;
+        $task = new QueueTask(Task::class);
+        $message = serialize([$task, QueueContext::make(Schema::test)]);
+        $restoredCallerHandler = false;
+
+        set_error_handler($callerHandler);
+
+        try {
+            QueueMessage::makeFromMessage($message);
+
+            $previousHandler = set_error_handler($probeHandler);
+            restore_error_handler();
+            $restoredCallerHandler = $previousHandler === $callerHandler;
+        } finally {
+            $currentHandler = set_error_handler($probeHandler);
+            restore_error_handler();
+
+            if ($currentHandler !== $callerHandler) {
+                restore_error_handler();
+            }
+
+            restore_error_handler();
+        }
+
+        Assert::same($restoredCallerHandler, true);
+    }
+
     public function restoresAllowlistedObjectsAndRetainsSharedDtoIdentity(): void
     {
         $person = new Person('Ada');
