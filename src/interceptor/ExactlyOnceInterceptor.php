@@ -37,7 +37,7 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
     #[Override]
     public function intercept(QueueMessage $message, HandlerInterface $handler): void
     {
-        /** @var array<string, true> $activeCalls */
+        /** @var array<string, null> $activeCalls */
         static $activeCalls = [];
 
         $uuid = $message->task->getUuid();
@@ -45,13 +45,13 @@ final readonly class ExactlyOnceInterceptor implements InterceptorInterface
         $executionId = $fiber === null ? 'main' : sprintf('fiber:%d', spl_object_id($fiber));
         $guardKey = sprintf('%s:%d:%s', $executionId, spl_object_id($this->mutex), $uuid);
 
-        if (isset($activeCalls[$guardKey])) {
+        if (array_key_exists($guardKey, $activeCalls)) {
             throw new LogicException(
                 sprintf('Reentrant ExactlyOnceInterceptor call for task UUID "%s" with the same mutex.', $uuid),
             );
         }
 
-        $activeCalls[$guardKey] = true;
+        $activeCalls[$guardKey] = null;
 
         try {
             $lock = $this->mutex->acquire($uuid);
