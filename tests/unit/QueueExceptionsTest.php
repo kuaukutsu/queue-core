@@ -14,37 +14,45 @@ use kuaukutsu\queue\core\tests\stub\Schema;
 use Psr\Container\ContainerExceptionInterface;
 use RuntimeException;
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Test;
 
 #[Test]
 final class QueueExceptionsTest
 {
-    public function factoryExceptionImplementsContainerContractAndRetainsOptionalCause(): void
+    public function factoryExceptionWithoutCauseImplementsContainerContract(): void
     {
-        $cause = new RuntimeException('resolution failed');
-        $withoutCause = new FactoryException('custom factory error');
-        $withCause = new FactoryException('wrapped factory error', $cause);
+        $exception = new FactoryException('custom factory error');
 
-        Assert::instanceOf($withoutCause, ContainerExceptionInterface::class);
-        Assert::null($withoutCause->getPrevious());
-        Assert::same($withCause->getPrevious(), $cause);
-        Assert::same($withCause->getCode(), 0);
+        Assert::instanceOf($exception, ContainerExceptionInterface::class);
+        Assert::null($exception->getPrevious());
+        Assert::same($exception->getCode(), 0);
     }
 
-    public function queueExceptionsPreserveOriginalCausesAndRuntimeType(): void
+    public function factoryExceptionWithCauseImplementsContainerContract(): void
+    {
+        $cause = new RuntimeException('resolution failed');
+        $exception = new FactoryException('wrapped factory error', $cause);
+
+        Assert::instanceOf($exception, ContainerExceptionInterface::class);
+        Assert::same($exception->getPrevious(), $cause);
+        Assert::same($exception->getCode(), 0);
+    }
+
+    /**
+     * @param class-string<QueueConsumeException|QueueDeclareException|QueuePublishException> $exceptionClass
+     */
+    #[DataSet([QueueConsumeException::class], 'consume failure')]
+    #[DataSet([QueueDeclareException::class], 'declare failure')]
+    #[DataSet([QueuePublishException::class], 'publish failure')]
+    public function queueExceptionsPreserveOriginalCauseAndRuntimeType(string $exceptionClass): void
     {
         $cause = new RuntimeException('transport failed');
-        $consume = new QueueConsumeException(Schema::test, $cause);
-        $declare = new QueueDeclareException(Schema::test, $cause);
-        $publish = new QueuePublishException(Schema::test, $cause);
+        $exception = new $exceptionClass(Schema::test, $cause);
 
-        Assert::instanceOf($consume, RuntimeException::class);
-        Assert::same($consume->getPrevious(), $cause);
-        Assert::instanceOf($declare, RuntimeException::class);
-        Assert::same($declare->getPrevious(), $cause);
-        Assert::instanceOf($publish, RuntimeException::class);
-        Assert::same($publish->getPrevious(), $cause);
-        Assert::same([$consume->getCode(), $declare->getCode(), $publish->getCode()], [0, 0, 0]);
+        Assert::instanceOf($exception, RuntimeException::class);
+        Assert::same($exception->getPrevious(), $cause);
+        Assert::same($exception->getCode(), 0);
     }
 
     public function unsupportedExceptionIsAnErrorWithDefaultMessageAndNoCode(): void
