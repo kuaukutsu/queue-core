@@ -123,17 +123,19 @@ final class QueueMessageTest
     public function rejectsPairWithInvalidContextDirectly(): never
     {
         $task = new QueueTask(Task::class);
+        $message = serialize([$task, null]);
         Expect::exception(InvalidArgumentException::class)->withoutPrevious();
 
-        QueueMessage::makeFromMessage(serialize([$task, null]));
+        QueueMessage::makeFromMessage($message);
     }
 
     public function rejectsPairWithInvalidTaskDirectly(): never
     {
         $context = QueueContext::make(Schema::test);
+        $message = serialize([null, $context]);
         Expect::exception(InvalidArgumentException::class)->withoutPrevious();
 
-        QueueMessage::makeFromMessage(serialize([null, $context]));
+        QueueMessage::makeFromMessage($message);
     }
 
     public function roundTripsRecursiveArrayArguments(): void
