@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core\tests\unit;
 
+use InvalidArgumentException;
 use kuaukutsu\queue\core\exception\UnsupportedException;
 use kuaukutsu\queue\core\QueueTask;
+use kuaukutsu\queue\core\tests\stub\Person;
 use kuaukutsu\queue\core\tests\stub\Task;
 use Ramsey\Uuid\Uuid;
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 
@@ -25,6 +28,53 @@ final class QueueTaskTest
         Assert::notSame($first->getUuid(), $second->getUuid());
         Assert::same($first->target, Task::class);
         Assert::same($first->arguments, []);
+    }
+
+    public function rejectsEmptyTarget(): never
+    {
+        Expect::exception(InvalidArgumentException::class);
+
+        new QueueTask('');
+    }
+
+    /** @param array<array-key, mixed> $arguments */
+    #[DataSet([['recipient' => 'Ada', 0 => 'value']], 'numeric argument key')]
+    #[DataSet([['recipient' => 'Ada', '' => 'value']], 'empty argument key')]
+    public function rejectsUnnamedTopLevelArguments(array $arguments): never
+    {
+        Expect::exception(InvalidArgumentException::class);
+
+        new QueueTask(Task::class, $arguments);
+    }
+
+    public function acceptsDeferredTargetWithoutAutoloadingIt(): void
+    {
+        $target = __NAMESPACE__ . '\\DeferredTaskFromAnotherWorker';
+        $autoloaded = false;
+        $loader = static function (string $class) use ($target, &$autoloaded): void {
+            if ($class === $target) {
+                $autoloaded = true;
+            }
+        };
+        spl_autoload_register($loader, prepend: true);
+
+        try {
+            $task = new QueueTask($target);
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+
+        Assert::same($task->target, $target);
+        Assert::false($autoloaded);
+    }
+
+    public function acceptsDtoInNestedArgumentList(): void
+    {
+        $arguments = ['recipients' => [new Person('Ada')]];
+
+        $task = new QueueTask(Task::class, $arguments);
+
+        Assert::same($task->arguments, $arguments);
     }
 
     public function preservesTargetUuidAndNestedArgumentsThroughSerialization(): void
