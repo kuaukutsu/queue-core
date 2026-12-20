@@ -34,13 +34,6 @@ RUN apk add --no-cache shellcheck
 # extensions for debug and tests
 RUN install-php-extensions pcov xdebug
 
-# igbinary: ставим в каталог расширений, но не включаем глобально
-RUN <<EOF
-    set -eu
-    install-php-extensions igbinary
-    rm -f "$(php-config --ini-dir)"/*igbinary*.ini
-EOF
-
 USER $UID
 WORKDIR $WORKDIR
 

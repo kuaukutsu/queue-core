@@ -6,9 +6,6 @@ FROM ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli AS build
 ARG UID=10001
 ARG WORKDIR="/src"
 
-## general dependencies
-RUN install-php-extensions igbinary
-
 # Configure
 COPY conf/php.ini /usr/local/etc/php/php.ini
 

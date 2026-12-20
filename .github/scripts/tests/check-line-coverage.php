@@ -7,8 +7,7 @@ mkdir("$root/.github/scripts", recursive: true);
 mkdir("$root/src");
 
 $gate = "$root/.github/scripts/check-line-coverage.php";
-$first = "$root/igbinary.xml";
-$second = "$root/no-decoder.xml";
+$reportPath = "$root/coverage.xml";
 $sources = [
     "$root/src/Encode.php" => "<?php\nfunction encode(): int {\n    return 1;\n}\n",
     "$root/src/Decode.php" => "<?php\nfunction decode(): int {\n    return 2;\n}\n",
@@ -50,19 +49,16 @@ static function (array $files): SimpleXMLElement {
 };
 
 $check = static function (
-    SimpleXMLElement $report,
+    SimpleXMLElement|string $report,
     int $status,
     string $diagnostic,
-) use (
-    $gate,
-    $first,
-    $second,
-): void {
-    if (!$report->asXML($second)) {
+) use ($gate, $reportPath): void {
+    $xml = $report instanceof SimpleXMLElement ? $report->asXML() : $report;
+    if ($xml === false || file_put_contents($reportPath, $xml) === false) {
         throw new RuntimeException('Could not write the Clover test report.');
     }
 
-    $command = implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, $gate, $first, $second]));
+    $command = implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, $gate, $reportPath]));
     exec($command . ' 2>&1', $output, $exitCode);
     $message = implode(PHP_EOL, $output);
     if ($exitCode !== $status || !str_contains($message, $diagnostic)) {
@@ -75,32 +71,38 @@ try {
     foreach ($sources as $path => $content) {
         file_put_contents($path, $content);
     }
-    $clover([
-        'src/Encode.php' => [3 => 1],
-        'src/Decode.php' => [3 => 0],
+    $complete = [
+        "$root/src/Encode.php" => [3 => 1],
+        'src/./Decode.php' => [3 => 1],
         'src/Codec.php' => [],
-    ])->asXML($first);
+    ];
+    $check($clover($complete), 0, 'Line coverage: 2/2 (100%).');
+    $check(
+        $clover(['src/Encode.php' => [3 => 1], 'src/Decode.php' => [3 => 0]]),
+        1,
+        'Uncovered: src/Decode.php:3' . PHP_EOL . 'Line coverage: 1/2. All executable source lines must be hit.',
+    );
 
-    $complement = ["$root/src/Encode.php" => [3 => 0], 'src/./Decode.php' => [3 => 1]];
-    $check($clover($complement), 0, 'Combined line coverage: 2/2 (100%).');
-    $check($clover(['src/Encode.php' => [3 => 1], 'src/Decode.php' => [3 => 0]]), 1, 'Uncovered: src/Decode.php:3');
-
-    $incomplete = $clover($complement);
+    $incomplete = $clover($complete);
     $incomplete->project->file[1]->metrics['statements'] = '2';
     $incomplete->project->metrics['statements'] = '3';
     $check($incomplete, 1, "statements is '2', expected 1");
 
-    $wrongProjectTotal = $clover($complement);
-    $wrongProjectTotal->project->metrics['files'] = '3';
-    $check($wrongProjectTotal, 1, "files is '3', expected 2");
+    $wrongProjectTotal = $clover($complete);
+    $wrongProjectTotal->project->metrics['files'] = '4';
+    $check($wrongProjectTotal, 1, "files is '4', expected 3");
 
-    $check($clover(['src/Encode.php' => [3 => 1]]), 1, 'missing executable files: src/Decode.php');
-    $check($clover($complement + ['src/Gone.php' => [3 => 1]]), 1, "Cannot resolve Clover source file 'src/Gone.php'");
-    $check($clover($complement + ['other.php' => [3 => 1]]), 1, "Unexpected Clover source file 'other.php'");
-    $check($clover($complement + ['src/Decode.php' => [3 => 1]]), 1, "Duplicate Clover source file 'src/Decode.php'");
+    $check('<coverage><project></coverage>', 1, 'Cannot read Clover report');
+    $check('<coverage><project/><project/></coverage>', 1, 'Expected exactly one Clover project');
+    $check($clover([]), 1, 'Clover report contains no file coverage');
+    $check($clover(['src/Codec.php' => []]), 1, 'contains no executed source lines (0/0)');
+    $check($clover(['src/Decode.php' => [3 => 0]]), 1, 'contains no executed source lines (0/1)');
+    $check($clover($complete + ['src/Gone.php' => [3 => 1]]), 1, "Cannot resolve Clover source file 'src/Gone.php'");
+    $check($clover($complete + ['other.php' => [3 => 1]]), 1, "Unexpected Clover source file 'other.php'");
+    $check($clover($complete + ['src/Decode.php' => [3 => 1]]), 1, "Duplicate Clover source file 'src/Decode.php'");
     $check($clover(['src/Encode.php' => [3 => 1], 'src/Decode.php' => [99 => 1]]), 1, 'Invalid Clover statement entry');
 
-    $duplicate = $clover($complement);
+    $duplicate = $clover($complete);
     $line = $duplicate->project->file[1]->addChild('line');
     $line->addAttribute('type', 'stmt');
     $line->addAttribute('num', '3');
@@ -109,7 +111,7 @@ try {
 
     fwrite(STDOUT, "Clover coverage gate regression checks passed.\n");
 } finally {
-    foreach ([$first, $second, $gate, ...array_keys($sources)] as $file) {
+    foreach ([$reportPath, $gate, ...array_keys($sources)] as $file) {
         if (is_file($file)) {
             unlink($file);
         }
