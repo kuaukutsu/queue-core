@@ -62,31 +62,21 @@ final class QueueMessageTest
     public function restoresCallerErrorHandlerAfterDecoding(): void
     {
         $callerHandler = static fn(): bool => false;
-        $probeHandler = static fn(): bool => false;
         $task = new QueueTask(Task::class);
         $message = serialize([$task, QueueContext::make(Schema::test)]);
-        $restoredCallerHandler = false;
-
-        set_error_handler($callerHandler);
+        $previousHandler = set_error_handler($callerHandler);
 
         try {
             QueueMessage::makeFromMessage($message);
-
-            $previousHandler = set_error_handler($probeHandler);
-            restore_error_handler();
-            $restoredCallerHandler = $previousHandler === $callerHandler;
         } finally {
-            $currentHandler = set_error_handler($probeHandler);
-            restore_error_handler();
+            $currentHandler = self::probeErrorHandler();
 
-            if ($currentHandler !== $callerHandler) {
-                restore_error_handler();
+            try {
+                Assert::same($currentHandler === $callerHandler, true);
+            } finally {
+                self::restoreCallerErrorHandler($callerHandler, $previousHandler, $currentHandler);
             }
-
-            restore_error_handler();
         }
-
-        Assert::same($restoredCallerHandler, true);
     }
 
     public function restoresAllowlistedObjectsAndRetainsSharedDtoIdentity(): void
@@ -94,10 +84,11 @@ final class QueueMessageTest
         $person = new Person('Ada');
         $task = new QueueTask(Task::class, ['payload' => ['recipient' => $person, 'schema' => Schema::test]]);
         $context = QueueContext::make(Schema::test)->withExternal(['trace' => ['recipient' => $person]]);
-        $message = serialize([$task, $context]);
+        $message = QueueMessage::makeMessage($task, $context);
 
         $restored = QueueMessage::makeFromMessage($message, [Person::class, Schema::class]);
 
+        Assert::same($restored->task->getUuid(), $task->getUuid());
         $recipient = $restored->task->arguments['payload']['recipient'];
         Assert::instanceOf($recipient, Person::class);
         Assert::same($recipient->name, 'Ada');
@@ -180,8 +171,31 @@ final class QueueMessageTest
         $task = new QueueTask(Task::class);
         $context = QueueContext::make(Schema::test);
         $message = substr(serialize([$task, $context]), 0, -1);
+        $diagnostics = [];
+        $collector = static function (int $level, string $message) use (&$diagnostics): bool {
+            $diagnostics[] = $message;
 
-        $this->expectInvalidMessage($message, expectedPreviousCode: 0);
+            return true;
+        };
+        $previousHandler = set_error_handler($collector);
+        $expectation = Expect::exception(InvalidArgumentException::class);
+        $expectation->withPrevious(
+            ErrorException::class,
+            static fn(ExpectedException $exception) => $exception->withCode(0),
+        );
+
+        try {
+            QueueMessage::makeFromMessage($message);
+        } finally {
+            $currentHandler = self::probeErrorHandler();
+
+            try {
+                Assert::same($diagnostics, []);
+                Assert::same($currentHandler === $collector, true);
+            } finally {
+                self::restoreCallerErrorHandler($collector, $previousHandler, $currentHandler);
+            }
+        }
     }
 
     /** @param Closure(QueueTask, QueueContext): string $buildMessage */
@@ -191,8 +205,27 @@ final class QueueMessageTest
         $task = new QueueTask(Task::class);
         $context = QueueContext::make(Schema::test);
         $message = $buildMessage($task, $context);
+        $diagnostics = [];
+        $collector = static function (int $level, string $message) use (&$diagnostics): bool {
+            $diagnostics[] = $message;
 
-        $this->expectInvalidMessage($message);
+            return true;
+        };
+        $previousHandler = set_error_handler($collector);
+        Expect::exception(InvalidArgumentException::class);
+
+        try {
+            QueueMessage::makeFromMessage($message);
+        } finally {
+            $currentHandler = self::probeErrorHandler();
+
+            try {
+                Assert::same($diagnostics, []);
+                Assert::same($currentHandler === $collector, true);
+            } finally {
+                self::restoreCallerErrorHandler($collector, $previousHandler, $currentHandler);
+            }
+        }
     }
 
     /** @return iterable<non-empty-string, array{Closure(QueueTask, QueueContext): string}> */
@@ -286,43 +319,35 @@ final class QueueMessageTest
         };
     }
 
-    private function expectInvalidMessage(
-        string $message,
-        ?int $expectedPreviousCode = null,
-    ): never {
-        $diagnostics = [];
-        $collector = static function (int $level, string $message) use (&$diagnostics): bool {
-            $diagnostics[] = $message;
+    private static function probeErrorHandler(): ?callable
+    {
+        $probeHandler = static fn(): bool => false;
+        $currentHandler = set_error_handler($probeHandler);
+        restore_error_handler();
 
-            return true;
-        };
-        $callerHandler = set_error_handler($collector);
-        $expectation = Expect::exception(InvalidArgumentException::class);
-        if ($expectedPreviousCode !== null) {
-            $expectation->withPrevious(
-                ErrorException::class,
-                static fn(ExpectedException $exception) => $exception->withCode($expectedPreviousCode),
-            );
-        }
+        return $currentHandler;
+    }
 
-        try {
-            QueueMessage::makeFromMessage($message);
-        } finally {
-            $probeHandler = static fn(): bool => false;
-            $currentHandler = set_error_handler($probeHandler);
+    private static function restoreCallerErrorHandler(
+        Closure $expectedHandler,
+        ?callable $previousHandler,
+        ?callable $currentHandler,
+    ): void {
+        if ($currentHandler === $expectedHandler) {
             restore_error_handler();
 
-            if ($currentHandler !== $collector && $currentHandler !== $callerHandler) {
-                restore_error_handler();
-                $currentHandler = set_error_handler($probeHandler);
-                restore_error_handler();
-            }
+            return;
+        }
 
-            if ($currentHandler === $collector) {
-                restore_error_handler();
-            }
+        if ($currentHandler === $previousHandler) {
+            return;
+        }
 
-            Assert::same($diagnostics, []);
+        restore_error_handler();
+        $currentHandler = self::probeErrorHandler();
+
+        if ($currentHandler === $expectedHandler) {
+            restore_error_handler();
         }
     }
 }
