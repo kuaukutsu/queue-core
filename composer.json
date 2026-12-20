@@ -15,8 +15,6 @@
   },
   "require": {
     "php": "^8.3",
-    "amphp/cache": "^2.0",
-    "amphp/sync": "^2.3",
     "psr/container": "^2.0",
     "ramsey/uuid": "^4.9"
   },
