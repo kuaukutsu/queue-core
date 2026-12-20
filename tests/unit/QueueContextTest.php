@@ -6,11 +6,15 @@ namespace kuaukutsu\queue\core\tests\unit;
 
 use DateTimeImmutable;
 use DateTimeInterface;
+use InvalidArgumentException;
 use kuaukutsu\queue\core\QueueContext;
+use kuaukutsu\queue\core\SchemaInterface;
+use kuaukutsu\queue\core\tests\stub\Person;
 use kuaukutsu\queue\core\tests\stub\Schema;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataSet;
+use Testo\Expect;
 use Testo\Test;
 
 #[Test]
@@ -30,6 +34,30 @@ final class QueueContextTest
         Assert::same($createdAt->getOffset(), 0);
     }
 
+    public function rejectsEmptyRoutingKey(): never
+    {
+        $schema = new class implements SchemaInterface {
+            public function getRoutingKey(): string
+            {
+                return '';
+            }
+        };
+        Expect::exception(InvalidArgumentException::class);
+
+        QueueContext::make($schema);
+    }
+
+    /** @param array<array-key, mixed> $external */
+    #[DataSet([['trace' => 'request-1', 0 => 'value']], 'numeric external key')]
+    #[DataSet([['trace' => 'request-1', '' => 'value']], 'empty external key')]
+    public function rejectsUnnamedTopLevelExternalAttributes(array $external): never
+    {
+        $context = QueueContext::make(Schema::test);
+        Expect::exception(InvalidArgumentException::class);
+
+        $context->withExternal($external);
+    }
+
     public function replacesExternalAttributesAndPreservesOtherFields(): void
     {
         $context = QueueContext::make(Schema::test)
@@ -37,7 +65,7 @@ final class QueueContextTest
             ->withTimeout(15)
             ->withExternal(['requestId' => 'original']);
         $original = get_object_vars($context);
-        $external = ['trace' => ['id' => 'replacement', 'sampled' => true]];
+        $external = ['trace' => ['id' => 'replacement', 'recipients' => [new Person('Ada')]]];
 
         $updated = $context->withExternal($external);
 
@@ -46,21 +74,41 @@ final class QueueContextTest
         Assert::same(get_object_vars($context), $original);
     }
 
-    public function replacesTimeoutAndPreservesOtherFields(): void
+    public function rejectsNegativeTimeout(): never
+    {
+        $context = QueueContext::make(Schema::test);
+        Expect::exception(InvalidArgumentException::class);
+
+        $context->withTimeout(-1);
+    }
+
+    #[DataSet([0], 'zero timeout')]
+    #[DataSet([30], 'positive timeout')]
+    public function replacesTimeoutAndPreservesOtherFields(int $timeout): void
     {
         $context = QueueContext::make(Schema::test)
             ->incrAttempt(3)
+            ->withTimeout(15)
             ->withExternal(['trace' => ['id' => 'request-1']]);
         $original = get_object_vars($context);
 
-        $updated = $context->withTimeout(30);
+        $updated = $context->withTimeout($timeout);
 
         Assert::notSame($updated, $context);
-        Assert::same(get_object_vars($updated), array_replace($original, ['timeout' => 30]));
+        Assert::same(get_object_vars($updated), array_replace($original, ['timeout' => $timeout]));
         Assert::same(get_object_vars($context), $original);
     }
 
+    public function rejectsNegativeAttempt(): never
+    {
+        $context = QueueContext::make(Schema::test);
+        Expect::exception(InvalidArgumentException::class);
+
+        $context->incrAttempt(-1);
+    }
+
     #[DataSet([null, 4], 'next attempt')]
+    #[DataSet([0, 0], 'zero attempt')]
     #[DataSet([7, 7], 'specified attempt')]
     public function changesAttemptAndPreservesOtherFields(?int $attempt, int $expected): void
     {

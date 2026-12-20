@@ -33,7 +33,7 @@ final readonly class ArgumentsVerifyInterceptor implements InterceptorInterface
 
     /**
      * @param class-string $target
-     * @param array<array-key, mixed> $overrides
+     * @param array<non-empty-string, mixed> $overrides
      * @throws FactoryException
      */
     private function verifyOverrides(string $target, array $overrides): void
@@ -59,11 +59,7 @@ final readonly class ArgumentsVerifyInterceptor implements InterceptorInterface
             );
 
         foreach (array_keys($overrides) as $name) {
-            if (
-                is_string($name)
-                && $name !== ''
-                && ($parameterNames === null || in_array($name, $parameterNames, true))
-            ) {
+            if ($parameterNames === null || in_array($name, $parameterNames, true)) {
                 continue;
             }
 

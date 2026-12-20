@@ -16,7 +16,6 @@ use kuaukutsu\queue\core\tests\unit\Fixture\VariadicConstructorTarget;
 use kuaukutsu\queue\core\tests\unit\Stub\HandlerSpy;
 use ReflectionException;
 use Testo\Assert;
-use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 
@@ -60,12 +59,9 @@ final class ArgumentsVerifyInterceptorTest
         Assert::same($handler->message, $message);
     }
 
-    #[DataSet([['first' => 1, 'unknown' => 2]], 'unknown override')]
-    #[DataSet([[0 => 'value']], 'numeric override key')]
-    #[DataSet([['' => 'value']], 'empty override key')]
-    public function rejectsInvalidConstructorOverrides(array $arguments): never
+    public function rejectsUnknownNamedConstructorOverride(): never
     {
-        $message = $this->message(InheritedConstructorTarget::class, $arguments);
+        $message = $this->message(InheritedConstructorTarget::class, ['first' => 1, 'unknown' => 2]);
         $handler = new HandlerSpy();
 
         Expect::exception(FactoryException::class);
