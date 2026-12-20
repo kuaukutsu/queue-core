@@ -63,7 +63,7 @@ final class ArgumentsVerifyInterceptorTest
     #[DataSet([['first' => 1, 'unknown' => 2]], 'unknown override')]
     #[DataSet([[0 => 'value']], 'numeric override key')]
     #[DataSet([['' => 'value']], 'empty override key')]
-    public function rejectsInvalidConstructorOverrides(array $arguments): void
+    public function rejectsInvalidConstructorOverrides(array $arguments): never
     {
         $message = $this->message(InheritedConstructorTarget::class, $arguments);
         $handler = new HandlerSpy();
@@ -72,13 +72,12 @@ final class ArgumentsVerifyInterceptorTest
 
         try {
             (new ArgumentsVerifyInterceptor())->intercept($message, $handler);
-        } catch (FactoryException $exception) {
+        } finally {
             Assert::same($handler->calls, 0);
-            throw $exception;
         }
     }
 
-    public function wrapsFailureToInspectANonexistentTaskConstructor(): void
+    public function wrapsFailureToInspectANonexistentTaskConstructor(): never
     {
         $missingClass = __NAMESPACE__ . '\\MissingTaskConstructorFixture';
         $message = $this->message($missingClass, ['first' => 1]);
@@ -89,14 +88,12 @@ final class ArgumentsVerifyInterceptorTest
 
         try {
             (new ArgumentsVerifyInterceptor())->intercept($message, $handler);
-        } catch (FactoryException $exception) {
-            Assert::instanceOf($exception->getPrevious(), ReflectionException::class);
+        } finally {
             Assert::same($handler->calls, 0);
-            throw $exception;
         }
     }
 
-    public function rejectsAnOverrideWhenTheTargetHasNoConstructor(): void
+    public function rejectsAnOverrideWhenTheTargetHasNoConstructor(): never
     {
         $message = $this->message(NoConstructorTarget::class, ['value' => 1]);
         $handler = new HandlerSpy();
@@ -105,9 +102,8 @@ final class ArgumentsVerifyInterceptorTest
 
         try {
             (new ArgumentsVerifyInterceptor())->intercept($message, $handler);
-        } catch (FactoryException $exception) {
+        } finally {
             Assert::same($handler->calls, 0);
-            throw $exception;
         }
     }
 

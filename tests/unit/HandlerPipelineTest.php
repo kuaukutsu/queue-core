@@ -125,7 +125,7 @@ final class HandlerPipelineTest
         ]);
     }
 
-    public function rejectsAnIncompatibleTaskTargetBeforeCallingTheFactory(): void
+    public function rejectsAnIncompatibleTaskTargetBeforeCallingTheFactory(): never
     {
         $factory = new FactorySpy(new Events());
         $message = new QueueMessage(new QueueTask(stdClass::class), QueueContext::make(Schema::test));
@@ -134,9 +134,8 @@ final class HandlerPipelineTest
 
         try {
             (new Pipeline($factory))->handle($message);
-        } catch (FactoryException $exception) {
+        } finally {
             Assert::same($factory->calls, []);
-            throw $exception;
         }
     }
 }

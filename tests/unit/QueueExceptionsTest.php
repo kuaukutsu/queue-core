@@ -20,17 +20,22 @@ use Testo\Test;
 #[Test]
 final class QueueExceptionsTest
 {
-    #[DataSet([false], 'without cause')]
-    #[DataSet([true], 'with cause')]
-    public function factoryExceptionImplementsContainerContractAndRetainsOptionalCause(bool $includeCause): void
+    public function factoryExceptionWithoutCauseImplementsContainerContract(): void
+    {
+        $exception = new FactoryException('custom factory error');
+
+        Assert::instanceOf($exception, ContainerExceptionInterface::class);
+        Assert::null($exception->getPrevious());
+        Assert::same($exception->getCode(), 0);
+    }
+
+    public function factoryExceptionWithCauseImplementsContainerContract(): void
     {
         $cause = new RuntimeException('resolution failed');
-        $withoutCause = new FactoryException('custom factory error');
-        $exception = new FactoryException('factory error', $includeCause ? $cause : null);
+        $exception = new FactoryException('wrapped factory error', $cause);
 
-        Assert::instanceOf($withoutCause, ContainerExceptionInterface::class);
-        Assert::null($withoutCause->getPrevious());
-        Assert::same($exception->getPrevious(), $includeCause ? $cause : null);
+        Assert::instanceOf($exception, ContainerExceptionInterface::class);
+        Assert::same($exception->getPrevious(), $cause);
         Assert::same($exception->getCode(), 0);
     }
 
