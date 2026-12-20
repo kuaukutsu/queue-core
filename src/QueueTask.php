@@ -41,7 +41,7 @@ final readonly class QueueTask implements Serializable
         string $target,
         array $arguments = [],
     ) {
-        self::assertValidTarget($target);
+        $this->assertValidTarget($target);
         QueuePayload::assertNamedEntries($arguments);
 
         $this->uuid = Uuid::uuid7()->toString();
@@ -92,7 +92,7 @@ final readonly class QueueTask implements Serializable
             throw new InvalidArgumentException('Invalid QueueTask fields.');
         }
 
-        self::assertValidTarget($target);
+        $this->assertValidTarget($target);
         QueuePayload::assertNamedEntries($arguments);
 
         // The handler factory resolves and verifies the target when the task executes.
@@ -105,7 +105,7 @@ final readonly class QueueTask implements Serializable
     /**
      * @throws InvalidArgumentException if the target is empty
      */
-    private static function assertValidTarget(string $target): void
+    private function assertValidTarget(string $target): void
     {
         if ($target === '') {
             throw new InvalidArgumentException('Invalid QueueTask fields.');

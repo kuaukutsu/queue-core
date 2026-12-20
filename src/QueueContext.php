@@ -17,37 +17,21 @@ final readonly class QueueContext implements Serializable
     use SerializableDeprecated;
 
     /**
-     * @var non-negative-int Номер попытки, может использоваться при ретраях.
-     */
-    public int $attempt;
-
-    /**
-     * @var non-negative-int Время на выполнение задачи в секундах.
-     */
-    public int $timeout;
-
-    /**
-     * @var non-empty-string Наименование канала.
-     */
-    public string $routingKey;
-
-    /**
      * @param array<non-empty-string, mixed> $external Внешние атрибуты.
      *                             Например, requestId или специфичные для метрик атрибуты.
      * @throws InvalidArgumentException if the attempt or timeout is negative or the routing key is empty
      */
     private function __construct(
-        int $attempt,
-        int $timeout,
-        string $routingKey,
+        /** @var non-negative-int Номер попытки, может использоваться при ретраях. */
+        public int $attempt,
+        /** @var non-negative-int Время на выполнение задачи в секундах. */
+        public int $timeout,
+        /** @var non-empty-string Наименование канала. */
+        public string $routingKey,
         public string $createdAt,
         public array $external,
     ) {
-        self::assertValidValues($attempt, $timeout, $routingKey);
-
-        $this->attempt = $attempt;
-        $this->timeout = $timeout;
-        $this->routingKey = $routingKey;
+        $this->assertValidValues($this->attempt, $this->timeout, $this->routingKey);
     }
 
     /**
@@ -156,7 +140,12 @@ final readonly class QueueContext implements Serializable
             throw new InvalidArgumentException('Invalid QueueContext fields.');
         }
 
-        self::assertValidValues($attempt, $timeout, $routingKey);
+        $this->assertValidValues($attempt, $timeout, $routingKey);
+        /**
+         * @phpstan-var non-negative-int $attempt
+         * @phpstan-var non-negative-int $timeout
+         * @var non-empty-string $routingKey
+         */
         QueuePayload::assertNamedEntries($external);
 
         $this->attempt = $attempt;
@@ -167,15 +156,9 @@ final readonly class QueueContext implements Serializable
     }
 
     /**
-     * @phpstan-assert non-negative-int $attempt
-     * @phpstan-assert non-negative-int $timeout
-     * @phpstan-assert non-empty-string $routingKey
-     * @psalm-assert non-negative-int $attempt
-     * @psalm-assert non-negative-int $timeout
-     * @psalm-assert non-empty-string $routingKey
      * @throws InvalidArgumentException if the attempt or timeout is negative or the routing key is empty
      */
-    private static function assertValidValues(int $attempt, int $timeout, string $routingKey): void
+    private function assertValidValues(int $attempt, int $timeout, string $routingKey): void
     {
         if ($attempt < 0 || $timeout < 0 || $routingKey === '') {
             throw new InvalidArgumentException('Invalid QueueContext fields.');
