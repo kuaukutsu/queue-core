@@ -22,7 +22,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: pdo, igbinary, simplexml
+          extensions: pdo, simplexml
           coverage: xdebug
         env:
           fail-fast: true
@@ -34,34 +34,14 @@ jobs:
           dependency-versions: "highest"
           composer-options: "--optimize-autoloader"
 
-      - name: Testo with igbinary
+      - name: Run Testo with line coverage
         env:
           XDEBUG_MODE: coverage
         run: |
-          php -r '
-            if (!extension_loaded("igbinary") || !function_exists("igbinary_serialize") || !function_exists("igbinary_unserialize")) {
-                fwrite(STDERR, "The igbinary encoder and decoder must be available.\n");
-                exit(1);
-            }
-          '
           php vendor/bin/testo --json --suite=Unit --coverage --coverage-level=line \
-            --coverage-clover="$RUNNER_TEMP/coverage-igbinary.xml"
+            --coverage-clover="$RUNNER_TEMP/coverage.xml"
 
-      - name: Testo with the igbinary decoder disabled
-        env:
-          XDEBUG_MODE: coverage
-        run: |
-          php -d disable_functions=igbinary_unserialize -r '
-            if (!extension_loaded("igbinary") || !function_exists("igbinary_serialize") || function_exists("igbinary_unserialize")) {
-                fwrite(STDERR, "The igbinary encoder must be available and the decoder must be disabled.\n");
-                exit(1);
-            }
-          '
-          php -d disable_functions=igbinary_unserialize vendor/bin/testo --json --suite=Unit \
-            --coverage --coverage-level=line --coverage-clover="$RUNNER_TEMP/coverage-no-igbinary-decoder.xml"
-
-      - name: Require full source line coverage across both runs
+      - name: Require full source line coverage
         run: |
           php .github/scripts/tests/check-line-coverage.php
-          php .github/scripts/check-line-coverage.php \
-            "$RUNNER_TEMP/coverage-igbinary.xml" "$RUNNER_TEMP/coverage-no-igbinary-decoder.xml"
+          php .github/scripts/check-line-coverage.php "$RUNNER_TEMP/coverage.xml"

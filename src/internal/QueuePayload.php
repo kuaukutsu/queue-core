@@ -16,14 +16,12 @@ final class QueuePayload
 {
     /**
      * @param array<array-key, mixed> $payload
-     * @param list<class-string>|null $allowedClasses
+     * @param list<class-string> $allowedClasses
      * @throws InvalidArgumentException if a payload class is unavailable or not allowed
      */
-    public static function validateClasses(array $payload, ?array $allowedClasses): void
+    public static function validateClasses(array $payload, array $allowedClasses): void
     {
-        $classNames = $allowedClasses === null
-            ? null
-            : array_fill_keys(array_map(strtolower(...), $allowedClasses), true);
+        $classNames = array_fill_keys(array_map(strtolower(...), $allowedClasses), true);
         $objects = new WeakMap();
         $references = [];
         $pending = [$payload];
@@ -70,11 +68,11 @@ final class QueuePayload
     }
 
     /**
-     * @param array<string, true>|null $allowedClasses
+     * @param array<string, true> $allowedClasses
      * @return array<array-key, mixed>
      * @throws InvalidArgumentException if a payload class is unavailable or not allowed
      */
-    private static function objectProperties(object $value, ?array $allowedClasses): array
+    private static function objectProperties(object $value, array $allowedClasses): array
     {
         if ($value instanceof __PHP_Incomplete_Class) {
             $className = ((array)$value)['__PHP_Incomplete_Class_Name'] ?? null;
@@ -86,7 +84,7 @@ final class QueuePayload
         }
 
         // PHP's native allowlist does not cover enums.
-        if ($allowedClasses !== null && isset($allowedClasses[strtolower($value::class)]) === false) {
+        if (isset($allowedClasses[strtolower($value::class)]) === false) {
             throw new InvalidArgumentException(sprintf('Queue payload class "%s" is not allowed.', $value::class));
         }
 

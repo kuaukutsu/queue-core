@@ -17,7 +17,6 @@ use kuaukutsu\queue\core\tests\stub\Task;
 use Testo\Assert;
 use Testo\Assert\Api\ExpectedException;
 use Testo\Codecov\Covers;
-use Testo\Core\Exception\SkipTest;
 use Testo\Data\DataProvider;
 use Testo\Data\DataSet;
 use Testo\Expect;
@@ -30,12 +29,6 @@ use Testo\Test;
 #[Covers(QueueTask::class)]
 final class QueueMessageTest
 {
-    // Base64 of igbinary_serialize([new QueueTask(Task::class), QueueContext::make(Schema::test)]).
-    private const string LEGACY_MESSAGE_V2 = 'AAAAAhQCBgAXHmt1YXVrdXRzdVxxdWV1ZVxjb3JlXFF1ZXVlVGFzaxQDEQR1dWlkESQw'
-        . 'MWEyOGNmZS02NzMyLTcwOGYtOGQ4Yy03YTdiZGEyYjdlYWMRBnRhcmdldBEka3VhdWt1dHN1XHF1ZXVlXGNvcmVcdGVzdHNcc3R1YlxU'
-        . 'YXNrEQlhcmd1bWVudHMUAAYBFyFrdWF1a3V0c3VccXVldWVcY29yZVxRdWV1ZUNvbnRleHQUBREHYXR0ZW1wdAYBEQd0aW1lb3V0BgARCn'
-        . 'JvdXRpbmdLZXkRBHRlc3QRCWNyZWF0ZWRBdBEZMjAyNi0xMi0xOVQwNjozMDoxMiswMDowMBEIZXh0ZXJuYWwUAA==';
-
     public function writesTheExistingNativePhpFormat(): void
     {
         $task = new QueueTask(Task::class, ['payload' => ['name' => 'Ada']]);
@@ -46,9 +39,7 @@ final class QueueMessageTest
         Assert::same($message, serialize([$task, $context]));
     }
 
-    #[DataSet([false], 'native decoding by default')]
-    #[DataSet([true], 'native decoding with legacy enabled')]
-    public function readsExistingNativePhpMessages(bool $allowLegacy): void
+    public function readsExistingNativePhpMessages(): void
     {
         $arguments = ['payload' => ['flags' => [false, 0, null]]];
         $external = ['trace' => ['id' => 'request-1', 'sampled' => true]];
@@ -56,7 +47,7 @@ final class QueueMessageTest
         $context = QueueContext::make(Schema::test)->withExternal($external)->incrAttempt(3)->withTimeout(20);
         $message = serialize([$task, $context]);
 
-        $restored = QueueMessage::makeFromMessage($message, [], $allowLegacy);
+        $restored = QueueMessage::makeFromMessage($message);
 
         Assert::same($restored->task->getUuid(), $task->getUuid());
         Assert::same($restored->task->target, Task::class);
@@ -144,6 +135,14 @@ final class QueueMessageTest
         Expect::exception(InvalidArgumentException::class)->withoutPrevious();
 
         QueueMessage::makeFromMessage(serialize([$task, null]));
+    }
+
+    public function rejectsPairWithInvalidTaskDirectly(): never
+    {
+        $context = QueueContext::make(Schema::test);
+        Expect::exception(InvalidArgumentException::class)->withoutPrevious();
+
+        QueueMessage::makeFromMessage(serialize([null, $context]));
     }
 
     public function roundTripsRecursiveArrayArguments(): void
@@ -264,85 +263,6 @@ final class QueueMessageTest
         }
     }
 
-    #[DataSet([1], 'legacy version 1')]
-    #[DataSet([2], 'legacy version 2')]
-    public function readsTrustedLegacyMessagesWhenEnabled(int $version): void
-    {
-        if (!function_exists('igbinary_serialize') || !function_exists('igbinary_unserialize')) {
-            throw new SkipTest('The igbinary encoder and decoder are required');
-        }
-
-        $task = new QueueTask(Task::class, ['payload' => ['recipient' => new Person('Ada')]]);
-        $context = QueueContext::make(Schema::test)->incrAttempt(2);
-        $message = self::legacyVersion(igbinary_serialize([$task, $context]), $version);
-
-        $restored = QueueMessage::makeFromMessage($message, [], true);
-
-        Assert::same($restored->task->getUuid(), $task->getUuid());
-        Assert::same($restored->task->target, Task::class);
-        $recipient = $restored->task->arguments['payload']['recipient'];
-        Assert::instanceOf($recipient, Person::class);
-        Assert::same($recipient->name, 'Ada');
-        Assert::same(get_object_vars($restored->context), get_object_vars($context));
-    }
-
-    #[DataSet([1], 'legacy version 1')]
-    #[DataSet([2], 'legacy version 2')]
-    public function rejectsLegacyMessagesWithoutOptIn(int $version): never
-    {
-        $message = self::legacyVersion(self::legacyMessage(), $version);
-        Expect::exception(InvalidArgumentException::class);
-
-        QueueMessage::makeFromMessage($message);
-    }
-
-    public function rejectsTrustedLegacyMessagesWhenDecoderIsUnavailable(): never
-    {
-        if (function_exists('igbinary_unserialize')) {
-            throw new SkipTest('The igbinary decoder must be unavailable');
-        }
-
-        $this->expectInvalidMessage(self::legacyMessage(), true);
-    }
-
-    public function rejectsTruncatedLegacyMessagesWithoutPhpDiagnostics(): never
-    {
-        if (!function_exists('igbinary_unserialize')) {
-            throw new SkipTest('The igbinary decoder is required');
-        }
-
-        $this->expectInvalidMessage(substr(self::legacyMessage(), 0, -1), true);
-    }
-
-    public function rejectsTrustedLegacyMessagesWithExtraElements(): never
-    {
-        if (!function_exists('igbinary_serialize') || !function_exists('igbinary_unserialize')) {
-            throw new SkipTest('The igbinary encoder and decoder are required');
-        }
-
-        $task = new QueueTask(Task::class);
-        $context = QueueContext::make(Schema::test);
-        $message = igbinary_serialize([$task, $context, 'unused']);
-        Expect::exception(InvalidArgumentException::class);
-
-        QueueMessage::makeFromMessage($message, [], true);
-    }
-
-    private static function legacyMessage(): string
-    {
-        if (function_exists('igbinary_serialize')) {
-            return igbinary_serialize([new QueueTask(Task::class), QueueContext::make(Schema::test)]);
-        }
-
-        return base64_decode(self::LEGACY_MESSAGE_V2);
-    }
-
-    private static function legacyVersion(string $message, int $version): string
-    {
-        // These fields use the same igbinary representation in versions 1 and 2.
-        return pack('N', $version) . substr($message, 4);
-    }
-
     /**
      * @param class-string<QueueTask|QueueContext> $class
      * @param array<string, mixed> $changes
@@ -368,7 +288,6 @@ final class QueueMessageTest
 
     private function expectInvalidMessage(
         string $message,
-        bool $allowLegacy = false,
         ?int $expectedPreviousCode = null,
     ): never {
         $diagnostics = [];
@@ -387,7 +306,7 @@ final class QueueMessageTest
         }
 
         try {
-            QueueMessage::makeFromMessage($message, [], $allowLegacy);
+            QueueMessage::makeFromMessage($message);
         } finally {
             $probeHandler = static fn(): bool => false;
             $currentHandler = set_error_handler($probeHandler);
