@@ -32,6 +32,12 @@ use kuaukutsu\queue\core\QueueMessage;
 $message = QueueMessage::makeFromMessage($body, allowedClasses: [Person::class]);
 ```
 
+Поля проверяются при создании `QueueTask` и `QueueContext`, а также при изменении контекста.
+Пустые `target` и `routingKey`, целочисленные и пустые ключи верхнего уровня в `arguments` и
+`external`, а также отрицательные `timeout` и `attempt` приводят к `InvalidArgumentException`.
+Нулевые `timeout` и `attempt` допустимы. Вложенные списки и DTO можно передавать как значения.
+Класс `target` разрешается при исполнении задачи.
+
 Некорректные сообщения и недоступные или неразрешённые классы приводят к `InvalidArgumentException`.
 Передавайте в `makeFromMessage()` только данные от доверенных производителей. PHP-десериализация
 небезопасна для недоверенных данных даже со списком разрешённых классов.

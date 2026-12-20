@@ -23,14 +23,30 @@ final readonly class QueueTask implements Serializable
     private string $uuid;
 
     /**
+     * @var class-string<TaskInterface>
+     */
+    public string $target;
+
+    /**
+     * @var array<non-empty-string, mixed>
+     */
+    public array $arguments;
+
+    /**
      * @param class-string<TaskInterface> $target
-     * @param array<non-empty-string, mixed> $arguments
+     * @param array<array-key, mixed> $arguments Top-level keys must be non-empty strings
+     * @throws InvalidArgumentException if the target is empty or a top-level argument is unnamed
      */
     public function __construct(
-        public string $target,
-        public array $arguments = [],
+        string $target,
+        array $arguments = [],
     ) {
+        self::assertValidTarget($target);
+        QueuePayload::assertNamedEntries($arguments);
+
         $this->uuid = Uuid::uuid7()->toString();
+        $this->target = $target;
+        $this->arguments = $arguments;
     }
 
     /**
@@ -71,12 +87,12 @@ final readonly class QueueTask implements Serializable
             || is_string($uuid) === false
             || $uuid === ''
             || is_string($target) === false
-            || $target === ''
             || is_array($arguments) === false
         ) {
             throw new InvalidArgumentException('Invalid QueueTask fields.');
         }
 
+        self::assertValidTarget($target);
         QueuePayload::assertNamedEntries($arguments);
 
         // The handler factory resolves and verifies the target when the task executes.
@@ -84,5 +100,15 @@ final readonly class QueueTask implements Serializable
         $this->target = $target;
         $this->uuid = $uuid;
         $this->arguments = $arguments;
+    }
+
+    /**
+     * @throws InvalidArgumentException if the target is empty
+     */
+    private static function assertValidTarget(string $target): void
+    {
+        if ($target === '') {
+            throw new InvalidArgumentException('Invalid QueueTask fields.');
+        }
     }
 }
