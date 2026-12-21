@@ -7,6 +7,9 @@ namespace kuaukutsu\queue\core\handler;
 use InvalidArgumentException;
 use Psr\Container\ContainerExceptionInterface;
 
+/**
+ * @api
+ */
 interface FactoryInterface
 {
     /**

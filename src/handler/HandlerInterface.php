@@ -11,6 +11,9 @@ use kuaukutsu\queue\core\QueueMessage;
 use Psr\Container\ContainerExceptionInterface;
 use Throwable;
 
+/**
+ * @api
+ */
 interface HandlerInterface
 {
     /**

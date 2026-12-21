@@ -39,6 +39,6 @@ rector: ## rector
 
 review: # review: PHP CS Fixer + PHP CodeSniffer + Psalm + PHPStan
 	$(MAKE) phpfix
-	- make phpcs
-	- make psalm
-	- make phpstan
+	- $(MAKE) phpcs
+	- $(MAKE) psalm
+	- $(MAKE) phpstan

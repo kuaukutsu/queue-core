@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace kuaukutsu\queue\core;
 
+/**
+ * @api
+ */
 interface SchemaInterface
 {
     /**

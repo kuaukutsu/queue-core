@@ -8,6 +8,7 @@ use Throwable;
 
 /**
  * Deferred Task.
+ * @api
  */
 interface TaskInterface
 {
