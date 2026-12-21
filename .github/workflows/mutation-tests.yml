@@ -34,7 +34,7 @@ jobs:
       - name: Run Infection
         run: |
           mkdir -p runtime/logs
-          vendor/bin/infection --threads=max --no-interaction --git-diff-lines --git-diff-base=origin/main
+          vendor/bin/infection --threads=max --no-interaction
 
       - name: Upload Infection log
         if: failure()
