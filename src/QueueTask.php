@@ -23,13 +23,12 @@ final readonly class QueueTask implements Serializable
     private string $uuid;
 
     /**
-     * @param array<array-key, mixed> $arguments Top-level keys must be non-empty strings
+     * @param class-string<TaskInterface> $target
+     * @param array<non-empty-string, mixed> $arguments Top-level keys must be non-empty strings
      * @throws InvalidArgumentException if the target is empty or a top-level argument is unnamed
      */
     public function __construct(
-        /** @var class-string<TaskInterface> */
         public string $target,
-        /** @var array<non-empty-string, mixed> */
         public array $arguments = [],
     ) {
         $this->assertValidFields($this->target, $arguments);
@@ -72,8 +71,7 @@ final readonly class QueueTask implements Serializable
         $arguments = $data['arguments'] ?? null;
         if (
             count($data) !== 3
-            || is_string($uuid) === false
-            || $uuid === ''
+            || is_string($uuid) === false || $uuid === ''
             || is_string($target) === false
             || is_array($arguments) === false
         ) {
@@ -82,13 +80,13 @@ final readonly class QueueTask implements Serializable
 
         $this->assertValidFields($target, $arguments);
 
-        // The handler factory resolves and verifies the target when the task executes.
         /**
+         * The handler factory resolves and verifies the target when the task executes.
          * @var class-string<TaskInterface> $target
          * @var array<non-empty-string, mixed> $arguments
          */
-        $this->target = $target;
         $this->uuid = $uuid;
+        $this->target = $target;
         $this->arguments = $arguments;
     }
 
