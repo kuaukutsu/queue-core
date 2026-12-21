@@ -7,7 +7,7 @@ on:
 
 jobs:
   analysis:
-    name: static code analysis
+    name: Static code analysis (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
