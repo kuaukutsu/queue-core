@@ -1,6 +1,9 @@
 name: Code check
 
-on: [ pull_request ]
+on:
+  pull_request:
+  push:
+    branches: [ main ]
 
 jobs:
   analysis:
@@ -12,6 +15,7 @@ jobs:
         php-version:
           - "8.3"
           - "8.4"
+          - "8.5"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,6 +34,9 @@ jobs:
         with:
           dependency-versions: "highest"
           composer-options: --optimize-autoloader
+
+      - name: PHP CS Fixer
+        run: vendor/bin/php-cs-fixer fix --diff
 
       - name: PHP CodeSniffer
         run: vendor/bin/phpcs

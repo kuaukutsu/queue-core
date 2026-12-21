@@ -1,4 +1,4 @@
-.PHONY: psalm phpstan phpcs phpcbf rector
+.PHONY: psalm phpstan phpcs phpcbf phpfix rector
 
 ##@ REVIEW TOOLS
 
@@ -37,7 +37,8 @@ rector: ## rector
 		ghcr.io/kuaukutsu/php:${PHP_VERSION}-cli \
 		./vendor/bin/rector
 
-review: # review: code snifferphp + psalm + phpstan
+review: # review: PHP CS Fixer + PHP CodeSniffer + Psalm + PHPStan
+	$(MAKE) phpfix
 	- make phpcs
 	- make psalm
 	- make phpstan
