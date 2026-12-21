@@ -53,14 +53,15 @@
   },
   "scripts": {
     "check": [
+      "@phpfix",
       "@phpcs",
       "@psalm",
-      "@phpstan",
-      "@rector"
+      "@phpstan"
     ],
+    "phpfix": "vendor/bin/php-cs-fixer fix",
     "phpcs": "vendor/bin/phpcs",
     "psalm": "vendor/bin/psalm --show-info --no-diff --no-cache",
-    "phpstan": "vendor/bin/phpstan analyze",
+    "phpstan": "vendor/bin/phpstan analyze -c phpstan.neon",
     "rector": "vendor/bin/rector"
   },
   "prefer-stable": true

@@ -26,6 +26,15 @@ interface BuilderInterface
      */
     public function withInterceptors(InterceptorInterface|string ...$interceptors): self;
 
+    /**
+     * Return a copy with the specified payload classes and enums allowed when decoding trusted messages,
+     * including nested values. By default, the consumer allows no additional classes.
+     * QueueTask and QueueContext are always allowed. The publisher ignores this setting.
+     *
+     * @param list<class-string> $allowedPayloadClasses
+     */
+    public function withAllowedPayloadClasses(array $allowedPayloadClasses): self;
+
     public function buildPublisher(): PublisherInterface;
 
     public function buildConsumer(): ConsumerInterface;

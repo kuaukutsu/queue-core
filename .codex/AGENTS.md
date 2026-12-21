@@ -6,6 +6,7 @@
 
 - Keep feature specs and implementation plans local under `.codex/`. Use `.codex/superpowers/specs/` and `.codex/superpowers/plans/` for Superpowers documents. These are working documents for implementation. After release, the code is the source of truth for feature behavior.
 - Record lasting decisions and principles in ADRs, PDRs, or DDRs. Store these records in the tracked `docs/` directory.
+- See the [workflow guide](../.agents/hooks/guide.md) for test and analysis commands.
 
 ## Security & Configuration
 
@@ -29,6 +30,11 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 - Before delegating PHP test writing, check which test frameworks are installed in the project. If only PHPUnit is installed, use `test_phpunit_writer`. If only Testo is installed, use the Testo template that matches the workflow below. If both are installed or neither is installed, ask the user which framework to use before delegating.
 - When using Testo, prefer TDD for new features. Start with `test_testo_writer_tdd` to write and verify a failing test for the agreed behavior. Delegate implementation to `php_engineer` and rerun the same test afterward. Use `test_testo_writer` when adding tests to existing behavior outside TDD.
 
+## Fleet Orchestrator Delivery
+
+- The orchestrator completes fleet work that changes the repository by opening the pull requests and reporting their links and verification status.
+- Use one pull request for changes that need to be reviewed and merged together. Open separate pull requests for subtasks that can be reviewed and merged independently.
+
 ## Fleet Orchestrator Pause
 
 - Pause the fleet when the orchestrator or any worker receives a usage notice showing 15% or less remaining in the current five-hour limit. Stop dispatching assignments and starting new checks.
@@ -38,6 +44,7 @@ Do not commit credentials or populated local environment files. Keep secrets in 
 ## Branch and Worktree Cleanup
 
 - After a pull request is merged, verify that its changes are in the target branch. Remove the worktrees and local and remote branches you created for that work. Preserve any unmerged changes and workspaces used for other tasks.
+- After verifying that all of the task's changes are merged into `main`, remove every temporary artifact created for the task. This includes local specs and plans, checkpoints, review notes, logs and reports, patches, and empty directories created for the task. Preserve artifacts used by other tasks.
 - During task cleanup, use `hc ls --all` and the recorded terminal IDs to identify terminals opened for implementation, testing, and review. Stop live task terminals with `hc kill <id>` and remove any finished task terminals that remain with `hc rm <id>`. Run `hc ls --all` again to verify the task terminals are gone. Preserve terminals used for other work.
 
 ## Working with Herdr (`hc`)
@@ -59,7 +66,7 @@ When creating or refreshing a template, copy the name, description, and body (`d
 | Template | Model | Reasoning effort | Scope |
 |---|---|---|---|
 | `php_engineer` | `gpt-6.2-sol` | `high` | Implement production PHP within the assigned files and contracts. |
-| `test_testo_writer` | `gpt-6-luna` | `high` | Write and run focused Testo tests for existing behavior. |
+| `test_testo_writer` | `gpt-6.2-sol` | `high` | Write and run focused Testo tests for existing behavior. |
 | `test_testo_writer_tdd` | `gpt-6.2-sol` | `high` | Write and run failing Testo tests for the agreed behavior before implementation. |
 | `php_reviewer` | `gpt-6.3-astra` | `medium` | Review the specified diff read-only and report findings with file and line references. |
 
