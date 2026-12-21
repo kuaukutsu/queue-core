@@ -34,6 +34,6 @@ infection: ## infection tests
 		-u $(USER) \
 		-v "$$(pwd):/app" \
 		-w /app \
-		$(TESTS_IMAGE) ./vendor/bin/infection --test-framework=testo --threads=1 -v || rc=$$?; \
+		$(TESTS_IMAGE) ./vendor/bin/infection --test-framework=testo -v || rc=$$?; \
 	docker image rm -f "$(TESTS_IMAGE)" >/dev/null 2>&1 || true; \
 	exit $$rc

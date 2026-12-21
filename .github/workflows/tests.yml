@@ -1,6 +1,9 @@
 name: Testo
 
-on: [ pull_request ]
+on:
+  pull_request:
+  push:
+    branches: [ main ]
 
 jobs:
   unit-tests:
@@ -13,6 +16,7 @@ jobs:
         php-version:
           - "8.3"
           - "8.4"
+          - "8.5"
 
     steps:
       - name: Checkout
