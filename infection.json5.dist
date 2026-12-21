@@ -4,7 +4,7 @@
       "src"
     ]
   },
-  "threads": "max",
+  "threads": 1,
   "minCoveredMsi": 99,
   "testFramework": "testo",
   "staticAnalysisTool": "phpstan",
