@@ -22,14 +22,15 @@ composer require kuaukutsu/poc-queue-redis
 `QueueMessage::makeMessage($task, $context)` записывает пару `QueueTask` и `QueueContext`
 в формате `serialize()` PHP. `QueueMessage::makeFromMessage($body)` читает сообщения в этом
 формате. Если аргументы задачи или атрибуты контекста содержат DTO или перечисления,
-укажите их классы в `allowedClasses`, в том числе для вложенных значений. Классы должны
-быть доступны через автозагрузку.
+укажите их классы в `withAllowedPayloadClasses()` билдера, в том числе для вложенных
+значений. Классы должны быть доступны через автозагрузку.
 
 ```php
 use App\Queue\Person;
-use kuaukutsu\queue\core\QueueMessage;
 
-$message = QueueMessage::makeFromMessage($body, allowedClasses: [Person::class]);
+$consumer = $builder
+    ->withAllowedPayloadClasses([Person::class])
+    ->buildConsumer();
 ```
 
 Поля проверяются при создании `QueueTask` и `QueueContext`, а также при изменении контекста.

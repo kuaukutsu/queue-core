@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^startup$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; script=\"$root/.agents/hooks/context.sh\"; [ -f \"$script\" ] || exit 0; [ -r \"$script\" ] || exit 0; exec sh \"$script\"",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}
