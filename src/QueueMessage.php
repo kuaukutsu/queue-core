@@ -76,6 +76,12 @@ final readonly class QueueMessage
     }
 
     /**
+     * Returns the key for a task attempt in the format `<attempt>.<task UUID>`.
+     *
+     * Redelivery with the same attempt number and task UUID yields the same key.
+     * A retry with a different attempt number yields a new key. Use the task UUID
+     * to correlate attempts of the same task.
+     *
      * @api
      * @return non-empty-string
      */
