@@ -17,16 +17,16 @@ final readonly class QueueContext implements Serializable
     use SerializableDeprecated;
 
     /**
+     * @param non-negative-int $attempt Номер попытки, может использоваться при ретраях.
+     * @param non-negative-int $timeout Время на выполнение задачи в секундах.
+     * @param non-empty-string $routingKey Наименование канала.
      * @param array<non-empty-string, mixed> $external Внешние атрибуты.
-     *                             Например, requestId или специфичные для метрик атрибуты.
+     * Например, requestId или специфичные для метрик атрибуты.
      * @throws InvalidArgumentException if the attempt or timeout is negative or the routing key is empty
      */
     private function __construct(
-        /** @var non-negative-int Номер попытки, может использоваться при ретраях. */
         public int $attempt,
-        /** @var non-negative-int Время на выполнение задачи в секундах. */
         public int $timeout,
-        /** @var non-empty-string Наименование канала. */
         public string $routingKey,
         public string $createdAt,
         public array $external,
@@ -133,14 +133,14 @@ final readonly class QueueContext implements Serializable
             || is_int($attempt) === false
             || is_int($timeout) === false
             || is_string($routingKey) === false
-            || is_string($createdAt) === false
-            || $createdAt === ''
+            || is_string($createdAt) === false || $createdAt === ''
             || is_array($external) === false
         ) {
             throw new InvalidArgumentException('Invalid QueueContext fields.');
         }
 
         $this->assertValidValues($attempt, $timeout, $routingKey);
+
         /**
          * @phpstan-var non-negative-int $attempt
          * @phpstan-var non-negative-int $timeout
