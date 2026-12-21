@@ -6,6 +6,9 @@ namespace kuaukutsu\queue\core\internal;
 
 use kuaukutsu\queue\core\exception\UnsupportedException;
 
+/**
+ * @internal
+ */
 trait SerializableDeprecated
 {
     /**

@@ -8,6 +8,9 @@ use kuaukutsu\queue\core\handler\HandlerInterface;
 use kuaukutsu\queue\core\QueueMessage;
 use Throwable;
 
+/**
+ * @api
+ */
 interface InterceptorInterface
 {
     /**
