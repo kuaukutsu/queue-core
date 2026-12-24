@@ -18,7 +18,6 @@ RUN <<EOF
 EOF
 
 # composer
-COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
 RUN <<EOF
     mkdir /var/.composer
     chown ${UID} /var/.composer
@@ -28,16 +27,14 @@ ENV COMPOSER_CACHE_DIR=/var/.composer
 FROM build AS agent
 
 # extensions for debug and tests
-RUN install-php-extensions bcmath pcov xdebug
+RUN install-php-extensions pcov
 
 USER $UID
 WORKDIR $WORKDIR
 
 # PATH
+ENV HOME=/home/developer
 ENV PATH="/home/developer/.local/bin:${PATH}"
-
-# rtk https://github.com/rtk-ai/rtk
-RUN curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh
 
 # herdr
 RUN curl -fsSL https://releases.herdr.dev/app/install.sh | sh

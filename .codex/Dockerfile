@@ -17,8 +17,7 @@ RUN <<EOF
     fi
 EOF
 
-# composer
-COPY --from=composer:latest --link /usr/bin/composer /usr/bin/composer
+# composer cache
 RUN <<EOF
     mkdir /var/.composer
     chown developer /var/.composer
@@ -31,13 +30,14 @@ FROM build AS agent
 COPY --from=rhysd/actionlint:1.7.12 /usr/local/bin/actionlint /usr/local/bin/actionlint
 RUN apk add --no-cache shellcheck
 
-# extensions for debug and tests
-RUN install-php-extensions pcov xdebug
+# extensions for tests and coverage
+RUN install-php-extensions pcov
 
 USER $UID
 WORKDIR $WORKDIR
 
 # PATH
+ENV HOME=/home/developer
 ENV PATH="/home/developer/.local/bin:${PATH}"
 
 # herdr
